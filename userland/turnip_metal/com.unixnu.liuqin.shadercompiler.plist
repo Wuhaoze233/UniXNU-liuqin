@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
+<!-- LaunchAgent for Xiaomi Pad 6 Pro (liuqin, SM8475 / Adreno 730.1) Phase 3
+     TurnipMetal out-of-process Metal AIR -> NIR -> IR3 shader compiler daemon
+     and persistent SHA-256 disk pipeline cache. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.unixnu.liuqin.shadercompiler</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/libexec/liuqin-shader-compiler</string>
+        <string>--socket</string>
+        <string>/tmp/com.unixnu.liuqin.shadercompiler.sock</string>
+        <string>--cache-dir</string>
+        <string>/tmp/com.unixnu.liuqin.shadercompiler-cache</string>
+        <string>--max-cache-mb</string>
+        <string>128</string>
+        <string>--timeout-ms</string>
+        <string>5000</string>
+    </array>
+    <key>LimitLoadToSessionType</key>
+    <array>
+        <string>LoginWindow</string>
+        <string>Aqua</string>
+    </array>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardErrorPath</key>
+    <string>/tmp/com.unixnu.liuqin.shadercompiler.err.log</string>
+</dict>
+</plist>
