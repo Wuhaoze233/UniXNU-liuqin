@@ -208,7 +208,9 @@ def prepare_xnu_and_fakeroot(work_dir: Path, env: dict[str, str], jobs: int) -> 
 
     # 1. Fetch pinned XNU and prepare patched worktree
     fetch_pinned(xnu_src, klock['url'], klock['commit'])
-    series_file = ROOT / klock['patch_series']
+    series_file = ROOT / 'kernel/patches' / klock['version'] / 'series'
+    if not series_file.is_file():
+        raise FileNotFoundError(f'Missing XNU patch series: {series_file}')
     patches = [
         line.strip() for line in series_file.read_text(encoding='utf-8').splitlines()
         if line.strip() and not line.strip().startswith('#')
@@ -230,18 +232,19 @@ def prepare_xnu_and_fakeroot(work_dir: Path, env: dict[str, str], jobs: int) -> 
         stamp_file.write_text(wanted_stamp + '\n')
         print(f'Applied {len(patches)} XNU patches cleanly into {xnu_work}', flush=True)
 
-    # 2. Restore omitted EXTERNAL_HEADERS/TrustCache from Apple OSS xnu-8796.101.5 (via git sparse checkout)
+    # 2. Restore omitted EXTERNAL_HEADERS/TrustCache from Apple OSS (via git sparse checkout)
     tc_dest = xnu_work / 'EXTERNAL_HEADERS/TrustCache'
     if not (tc_dest / 'API.h').is_file():
         tc_src = src_dir / 'xnu-trustcache'
-        fetch_tag_sparse(tc_src, klock['url'], TRUSTCACHE_TAG, ['EXTERNAL_HEADERS/TrustCache'])
+        tc_tag = klock.get('trustcache_tag', TRUSTCACHE_TAG)
+        fetch_tag_sparse(tc_src, klock['url'], tc_tag, ['EXTERNAL_HEADERS/TrustCache'])
         copy_tree(tc_src / 'EXTERNAL_HEADERS/TrustCache', tc_dest)
 
     # 3. Apply Linux host source rewrites & install TargetConditionals.h
     rewrite_xnu_for_linux(xnu_work, fakeroot)
 
     # 4. Fetch Apple OSS header repos & stage AvailabilityVersions, libplatform, libdispatch
-    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'IOHIDFamily', 'IOStorageFamily'):
+    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'IOHIDFamily', 'IOStorageFamily', 'IONetworkingFamily'):
         entry = alock[name]
         fetch_pinned(src_dir / name, entry['url'], entry['commit'])
 
@@ -499,7 +502,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
     lipo_bin = toolchain / 'CommandLineTools/usr/bin/lipo'
     nm_bin = toolchain / 'CommandLineTools/usr/bin/nm'
 
-    # Stage IOHIDFamily source headers (needed by KeyboardCover.cpp for sizeof(IOHIDDevice)==0xd0 ABI check).
+    # Stage IOHIDFamily and IONetworkingFamily source headers (ABI-checked by KeyboardCover.cpp and LiuqinIdentityEthernet.cpp).
     hid_src = work_dir / 'sources/IOHIDFamily'
     hid_inc = work_dir / 'build/drivers/hid-include'
     for src_sub, rel_dst in ((hid_src / 'IOHIDFamily', 'IOKit/hid'), (hid_src / 'IOHIDSystem/IOKit/hidsystem', 'IOKit/hidsystem')):
@@ -508,6 +511,14 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         for h in src_sub.glob('*.h'):
             shutil.copy2(h, dst_sub / h.name)
     shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', hid_inc / 'TargetConditionals.h')
+
+    net_src = work_dir / 'sources/IONetworkingFamily'
+    net_inc = work_dir / 'build/drivers/net-include'
+    net_dst = net_inc / 'IOKit/network'
+    net_dst.mkdir(parents=True, exist_ok=True)
+    for h in net_src.glob('*.h'):
+        shutil.copy2(h, net_dst / h.name)
+    shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', net_inc / 'TargetConditionals.h')
 
     kfw_headers = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
 
@@ -610,7 +621,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         extra_defines=['-DNATIVE_GPU_BUILD_ID=0x4c495551494e3733ULL'],
     ))
 
-    # 3. WCN6855 Power, Bluetooth UART20, and Wi-Fi PCIe0/Net/Firmware board bridges
+    # 3. WCN6855 Power, Bluetooth UART20, Wi-Fi PCIe0/Apple80211 Net/Firmware, and IO80211 Identity Controller
     manifest.append(compile_archive(
         'libLiuqinWirelessBoard.a',
         sources=[
@@ -619,12 +630,15 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             ROOT / 'drivers/soc/wifi/wcn6855/LiuqinWifiPcie.cpp',
             ROOT / 'drivers/soc/wifi/wcn6855/LiuqinWifiNet.cpp',
             ROOT / 'drivers/soc/wifi/wcn6855/LiuqinWifiFirmware.c',
+            ROOT / 'drivers/soc/network/identity/LiuqinIdentityEthernet.cpp',
         ],
+        prepend_includes=[net_inc],
         include_dirs=[
             ROOT / 'drivers/common/wcn',
             ROOT / 'drivers/common/smmu',
             ROOT / 'drivers/soc/bluetooth/wcn6855',
             ROOT / 'drivers/soc/wifi/wcn6855',
+            ROOT / 'drivers/soc/network/identity',
             deps['QcaBluetooth'] / 'include',
             deps['Ath12kWifi'] / 'include',
         ],
