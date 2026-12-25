@@ -7,12 +7,12 @@
 
 | 工作流 | 文件 | 功能与产物 |
 | --- | --- | --- |
-| **离线门禁** | `.github/workflows/pr-check.yml` | 每次 Push/PR 自动运行全部主机测试、锁文件/硬编码路径检查、DTS 编译、内存表校验与 99 个 XNU 补丁实测应用 |
-| **构建容器** | `.github/workflows/build-image.yml` | 当 `tools/build-support/Dockerfile` 变更时自动构建并推送 `ghcr.io/wuhaoze233/liuqin-macos-build:<sha16>` |
+| **离线门禁** | `.github/workflows/pr-check.yml` | 每次 Push/PR 自动运行全部主机测试（含存储、输入、Wi-Fi C/C++ ASAN/UBSAN）、锁文件/硬编码路径检查、DTS 编译、内存表校验与 99 个 XNU 补丁实测应用 |
+| **构建容器** | `.github/workflows/build-image.yml` | 当 `tools/build-support/Dockerfile` 或 `tools/linux/setup-toolchain.py` 变更时自动构建并推送零 Xcode 开源 XNU `arm64e` 交叉编译容器 `ghcr.io/wuhaoze233/liuqin-macos-build:<sha16>` |
 | **UEFI 云编译** | `.github/workflows/build-uefi.yml` | 编译 12 GB 与 8 GB 两个 SKU 的 `SILICIUM_UEFI.fd` 及 `liuqin.dtb`，附带 `SHA256SUMS.txt` |
-| **内核与驱动校验** | `.github/workflows/build-kernel.yml` | 校验 XNU 12377.121.6 补丁栈以及 `ArmCpu`/`AdrenoMetal`/`XnuPrelink` 上游驱动补丁 |
+| **内核与驱动云编译** | `.github/workflows/build-kernel.yml` | 在 GHCR 容器内使用 `ccache` 真实交叉编译 `arm64e` XNU `12377.121.6` 独立内核及 `libLiuqinInput.a`、`libLiuqinGpu.a`、`libLiuqinWirelessBoard.a` 并上传构建产物 |
 
-> 在 GitHub 仓库的 **Actions** 页面可随时通过 `workflow_dispatch` 手动触发 `build-image` 或 `build-uefi`（选择 `ram_gb = 12`）。
+> 在 GitHub 仓库的 **Actions** 页面可随时通过 `workflow_dispatch` 手动触发 `build-image`、`build-uefi`（选择 `ram_gb = 12`）或 `build-kernel`。
 
 ## 2. 本地常用命令（Linux / WSL / Windows Python 3.12+）
 
@@ -26,9 +26,13 @@
 # 3. 编译设备树
 ./tools/build dtb --output out/dtb/liuqin.dtb
 
-# 4. 运行全部离线门禁（含存储 C 单元测试与 ASAN/UBSAN）
+# 4. 运行全部离线门禁（含存储、输入、Wi-Fi 的 C/C++ ASAN/UBSAN 单元测试）
 ./tools/build test
 
 # 5. 连网校验 XNU 12377.121.6 全部 99 个补丁
 ./tools/build test --verify-xnu
+
+# 6. 在 GHCR 容器内本地交叉编译 arm64e XNU 与全部 liuqin C/C++ 驱动
+./tools/build kernel
+./tools/build drivers
 ```

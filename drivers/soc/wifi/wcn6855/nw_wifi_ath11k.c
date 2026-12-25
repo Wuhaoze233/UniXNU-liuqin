@@ -188,7 +188,9 @@ int nw_wifi_start(const struct lx_platform *p, const struct nw_board *b) {
   lx_plat = p;
   nw_board = b;
   ath11k_debug_mask = 0;
-  nw_wifi_buffer_pool_configure(1024 * 1024);
+  /* 4 MiB DMA/SKB cache sustains 64-frame RX AMPDU/REO bursts without allocator churn. */
+  nw_wifi_buffer_pool_configure(4u * 1024u * 1024u);
+  nw_wifi_tx_queue_configure(256u, 512u * 1024u);
   lx_root_init();
   lx_log_tap = log_tap;
   nw_qrtr_init();

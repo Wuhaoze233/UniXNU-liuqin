@@ -36,3 +36,7 @@ cmd = ["python3", "tests/input/test_wn8030_and_geni_i2c.py"]
 [[test]]
 name = "input-touch-geometry"
 cmd = ["python3", "tests/input/test_touch_geometry.py"]
+
+[[test]]
+name = "wifi-apple80211-scan"
+cmd = ["python3", "tests/wifi/test_apple80211_and_scan.py"]
