@@ -11,18 +11,18 @@
 
 | 子系统 | 状态 | 说明 |
 | --- | :---: | --- |
-| **仓库骨架 / 依赖锁定 / CI 门禁** | ✅ 云端验证 | 路线 A 独立主仓，`pins/*.lock.toml` 全锁定，17 项离线主机测试（含 9 组 C/C++ ASAN/UBSAN）与 99 个 XNU 补丁全绿 |
-| **板级设备树与 UEFI（12 GB / 8 GB）** | ✅ 云端构建 | `boards/liuqin/liuqin.dts` + `boot/uefi/.../liuqinPkg`（对齐 HyperOS 3 `OS3.0.7.0.VMYCNXM`），云端产出 12/8 GB `SILICIUM_UEFI.fd` |
-| **XNU 内核、全栈驱动与 Prelink 流水线** | ✅ 云端构建 | 零 Xcode 开源 GHCR 容器产出 `kernel.development.arm64e`（23.8 MB）+ **15 个 `arm64e` 驱动归档**（7 本地 + 8 上游核心，42 `.o` / 947 符号）+ `prelink.py` 符号契约与 Mach-O/IM4P 校验 |
-| **显示与背光（2880×1800 / KTZ8866）** | 🟢 编入 CI | `libLiuqinDisplay.a`（`NativeLegacyDisplay`）+ `libLiuqinDisplayBridge.a`（双 LM `900+900` 零拷贝三缓冲、64×64 硬件光标、HiDPI、60/120/144 Hz、CIE-1931 原生亮度滑块）均已过 `arm64e` 编译 |
-| **GPU（Adreno 730.1 / Metal）** | 🟡 云端编过 | `libLiuqinGpu.a`（GMU / HFI / ZAP / DCVS / SMMU 4K）已通过 `arm64e` 编译；Phase 3 后续升级 `TurnipMetal` |
+| **仓库骨架 / 依赖锁定 / CI 门禁** | ✅ 云端验证 | 路线 A 独立主仓，`pins/*.lock.toml` 全锁定，21 项离线主机测试（含 13 组 C/C++ ASAN/UBSAN）与 99 个 XNU 补丁全绿 |
+| **板级设备树与 UEFI（12 GB / 8 GB）** | ✅ 云端构建 | `boards/liuqin/liuqin.dts` + `liuqinPkg`（对齐 HyperOS 3）+ `LiuqinBootGuardDxe` Stage 0 菜单插件已编入 12/8 GB `SILICIUM_UEFI.fd` |
+| **XNU 内核、全栈驱动与 Prelink 流水线** | ✅ 云端构建 | 零 Xcode 开源 GHCR 容器产出 `kernel.development.arm64e`（23.8 MB）+ **18 个 `arm64e` 驱动归档**（10 本地 + 8 上游核心，49 `.o` / 1,158 符号）+ `prelink.py` 全量校验 |
+| **显示与背光（2880×1800 / KTZ8866）** | 🟢 编入 CI | `libLiuqinDisplay.a`（`NativeLegacyDisplay`）+ `libLiuqinDisplayBridge.a`（双 LM `900+900` 零拷贝三缓冲、64×64 硬件光标、HiDPI、60/120/144 Hz、CIE-1931 原生亮度滑块） |
+| **GPU（Adreno 730.1 / TurnipMetal）** | 🟢 底座编过 | `libLiuqinGpu.a`（GMU/DCVS/SMMU 4K）+ `libLiuqinTurnipMetal.a`（PM4 Type-7 命令环、2 MiB GMEM 分块、UBWC 4.0、优先级队列与独立进程着色器编译器 IPC）均过 `arm64e` 编译 |
 | **触控屏与触控笔（NT36532 SPI4）** | 🟢 代码就绪 | 华星/天马双面板（`touch-fw=0\|1`）、10 点横屏、小米灵感触控笔 2（4096 压感/±60° 倾角/HID `0x1c`/防误触）已编入 `libLiuqinInput.a`（待上机实测） |
 | **磁吸键盘盖与软键盘（WN8030 I2C13）** | 🟢 代码就绪 | 已修复 GENI I2C13 初始化/总线恢复，接入 5 指触控板手势（轻点/防误触/双指滚动/三四指手势）与 `userland/osk/` 自动软键盘（待上机实测） |
 | **Wi-Fi / 蓝牙（WCN6855 / QCA6490）** | 🟢 代码就绪 | 已升级原生 macOS 27.3 `IO80211Controller`/`airportd`、`bpf_tap_in()`、4 MiB 缓冲池与永久 `BD_ADDR` 并编入 `libLiuqinWirelessBoard.a`（待上机实测） |
-| **音频与 IPC 总线（4× CS35L41 + WCD9380）** | 🟢 总线编过 | `libLiuqinIpc.a`（SM8475 IPCC/SMEM v12/GLINK SMEM）+ `libLiuqinAudio.a`（`i2c15`/`i2c17` 4 功放寄存器驱动、0 dB 写总线互锁、GPR/SPF、19.2 MHz 节拍）已通过 `arm64e` 编译与端到端回环测试（待上机联调） |
-| **电池 / 67W 快充 / DVFS / 休眠** | 🟢 底座编过 | `libLiuqinPower.a`（ADSP PAS1 `0x9fd00000`、SM8475 PMIC GLINK `BATTMGR`、`IOPMPowerSource`、3 集群 DVFS、`platform-sleep=1`）已通过 `arm64e` 编译与 ASAN 测试（待上机联调） |
-| **独立分区 / 多系统 / 无损更新** | 🟡 底座就绪 | `boot/menu/liuqin_boot_guard.h`（3 次失败自动回退 + `BOOT.BIN` SHA-256 校验 + 触控菜单）与 `tools/partition_plan.py`（512/256/128 GB 只读干跑 4 KiB GPT 规划器）已落地并过测试 |
-| **Apple ID / USB 3.0 OTG / Iris2 / 相机** | 📋 Phase 5 | `AppleAuthStore`、`QcomDwc3` + `FSA4480` DP 外显、Iris2 硬解/硬编、前后摄 |
+| **音频与 IPC 总线（4× CS35L41 + WCD9380）** | 🟢 总线编过 | `libLiuqinIpc.a`（SM8475 IPCC/SMEM v12/GLINK SMEM）+ `libLiuqinAudio.a`（`i2c15`/`i2c17` 4 功放寄存器驱动、0 dB 写总线互锁、GPR/SPF、19.2 MHz 节拍）（待上机联调） |
+| **电池 / 67W 快充 / DVFS / 休眠** | 🟢 底座编过 | `libLiuqinPower.a`（ADSP PAS1 `0x9fd00000`、SM8475 PMIC GLINK `BATTMGR`、`IOPMPowerSource`、3 集群 DVFS、`platform-sleep=1`）（待上机联调） |
+| **独立分区 / 多系统 / 无损更新** | 🟢 编入 UEFI | `LiuqinBootGuardDxe.efi` Stage 0 触控菜单与 3 次失败回退守卫已编入 UEFI FD；`tools/partition_plan.py` 覆盖 512/256/128 GB 只读 4 KiB GPT 规划 |
+| **USB 3.0 / DP 外显 / SLPI / AuthStore** | 🟢 底座编过 | `libLiuqinUsbDp.a`（DWC3+QMP+eUSB2+`FSA4480` DP 1.4 外显）+ `libLiuqinSensorsAuth.a`（SLPI 自动旋转/ALS + `Mac17,11` `AppleAuthStore`）；Iris2/相机待后续 Phase 5 补齐 |
 
 ## 仓库目录
 
@@ -30,12 +30,12 @@
 | --- | --- |
 | `pins/` | 外部源码、macOS 27.3 IPSW、UEFI 树、驱动仓库与构建容器的版本及 SHA-256 锁定 |
 | `boards/liuqin/` | 多 SKU 板级定义（`board.toml`）、SM8475 DTSI、`liuqin.dts`、`gop.toml` 与 12/8 GB 内存表源数据 |
-| `boot/` | Mu-Silicium `liuqinPkg` UEFI 叠加包、`UniXNUPkg` 启动菜单、Stage 0 启动守卫（`liuqin_boot_guard.h`）与多系统配置模板 |
+| `boot/` | Mu-Silicium `liuqinPkg` UEFI 叠加包、`UniXNUPkg` 启动菜单、Stage 0 `LiuqinBootGuardDxe` DXE 插件与多系统配置模板 |
 | `kernel/` | `xnu-12377.121.6` 配置碎片、prelink 锚点与 99 个有序补丁（`base/` + `sm8475/` + `macos/`） |
-| `drivers/` | 分层驱动源码：`common/`（SMMU、GENI、IPCC/SMEM/GLINK、WCN 供电、上游补丁）、`soc/`（Adreno 730、DPU、AudioReach/CS35L41、PMIC GLINK/DVFS、WCN6855、UFS）、`board/liuqin/`（触控、键盘、背光、按键） |
-| `userland/` | 启动 shim 与用户态组件（`osk/` 自动软键盘守护进程，后续容纳 TurnipMetal 等） |
+| `drivers/` | 分层驱动源码：`common/`（SMMU、GENI、IPCC/SMEM/GLINK、WCN 供电、上游补丁）、`soc/`（Adreno 730/TurnipMetal、DPU、AudioReach/CS35L41、PMIC GLINK/DVFS、USB3/DP、SLPI/AuthStore、WCN6855、UFS）、`board/liuqin/`（触控、键盘、背光、按键） |
+| `userland/` | 启动 shim 与用户态组件（`osk/` 自动软键盘守护进程、`turnip_metal/` 独立进程着色器编译器 IPC） |
 | `tools/` | 统一 CLI（`tools/build`）、Prelink 流水线（`tools/build-support/prelink.py`）、只读分区规划（`tools/partition_plan.py`）、仓内门禁（`tools/check-repo.py`）、跨平台设备检测（`tools/device-info.py`）与 Docker 配方 |
-| `tests/` | 17 项离线主机单元测试与静态校验门禁（`tests/host-tests.toml`） |
+| `tests/` | 21 项离线主机单元测试与静态校验门禁（`tests/host-tests.toml`） |
 | `docs/` | 架构设计、硬件规格、开发路线图、云端构建、Prelink 指南与 HyperOS 3 解锁备份指南 |
 
 ## 快速开始

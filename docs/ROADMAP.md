@@ -9,7 +9,7 @@
   - [x] 99 个 `xnu-12377.121.6` 补丁实测干净应用
   - [x] 搭建离线主机门禁（`tools/check-repo.py`）与 GitHub Actions 云端 CI（`pr-check`、`build-image`、`build-uefi`、`build-kernel`）
   - [x] 发布包含零 Xcode 开源 XNU `arm64e` 交叉工具链的 GHCR 镜像（`ghcr.io/wuhaoze233/liuqin-macos-build:be01207dc1a6620b`）并跑通 12 GB / 8 GB Mu-Silicium UEFI FD 云端全自动编译
-  - [x] 在 GHCR 镜像内验证 XNU `12377.121.6` 独立内核（`23.8 MB` `arm64e`）+ 15 个全栈 `arm64e` 驱动归档（7 个板级/SoC 归档 + 8 个上游核心内核驱动归档，42 目标文件 / 947 导出符号）+ `prelink.py` 符号契约/Mach-O 校验（`build-kernel` run `51781738848`、`build-uefi` run `51781738834`、`pr-check` run `51781738841` 三线全绿）
+  - [x] 在 GHCR 镜像内验证 XNU `12377.121.6` 独立内核（`23.8 MB` `arm64e`）+ 18 个全栈 `arm64e` 驱动归档（10 个板级/SoC 归档 + 8 个上游核心内核驱动归档，49 目标文件 / 1,158 导出符号）+ 含 Stage 0 DXE 的 12/8 GB UEFI FD（`build-kernel` `51796962334`、`build-uefi` `51796962248`、`pr-check` `51796962323` 三线全绿）
   - [ ] 待平板解锁 BL 后完成首次纯内存 `fastboot boot` 基线复现
 - **Phase 1（核心联网与交互可用 — 源码与云端 `arm64e` 编译全部完成，待解锁 BL 后上机验证）**：
   - [x] **磁吸键盘盖 WN8030（I2C13）驱动根因修复 + C11 ASAN/UBSAN 测试**：补齐 Linux `geni_se_init` 完整初始化、DFS 关闭回退 19.2 MHz XO、`I2C_BUS_CLEAR`/`I2C_STOP_ON_BUS` 总线释放、25 ms 唤醒重试与 100 ms/500 ms 复位恢复，以及 68 字节多报告流解析器（待解锁后上机实测）
@@ -22,14 +22,15 @@
   - [x] **4× CS35L41 双总线寄存器驱动 + WCD9380 麦克风 + ADSP AudioReach（`libLiuqinAudio.a`）**：实现 `i2c15`/`i2c17` GENI I2C 32 位大端寄存器读写（按真机芯片手册修正 `AMP_GAIN_CTRL=0x6C04`、`IRQ1_STATUS1..4=0x10010..1C`）、未校准 `-6.0 dB` / 校准后硬顶 `0.0 dB` 写总线级互锁、故障中断零斜坡紧急静音与 19.2 MHz QTimer 零漂移节拍（待解锁后对接 `/mnt/vendor/persist` 实机校准）
   - [x] **ADSP PAS1 (`0x9fd00000`) + PMIC GLINK 电池/67W 快充 + 3 集群 DVFS + `platform-sleep=1`（`libLiuqinPower.a`）**：实现 SM8475 `BATTMGR` v1/v2 编解码与 `IOPMPowerSource` 发布、PAS1 Hexagon ELF32 边界校验、Silver/Gold/Prime 温控/低电量/开机首分钟降频策略，以及 PSCI 休眠抑制锁与五路唤醒源仲裁
   - [ ] 实机联调：ADSP 实机加载与 4 扬声器出厂校准极性实测、PMIC GLINK 实机充放电曲线与 `platform-sleep=1` 休眠唤醒稳定性验证
-- **Phase 3（图形栈升级与显示打磨 — 显示流水线与原生亮度桥接底座已编入 `arm64e`）**：
+- **Phase 3（图形栈升级与显示打磨 — DPU 显示流水线 + Adreno 730.1 TurnipMetal 内核与编译器 IPC 底座已编入 `arm64e`）**：
   - [x] **零拷贝双 LM 多通道 DPU 流水线 + 64×64 硬件光标 + HiDPI + 原生 KTZ8866 亮度滑块桥接（`libLiuqinDisplayBridge.a` + `libLiuqinDisplay.a`）**：实现 `900+900` 双 LM 跨缝切分、0/90/180/270° 硬件光标、60/120/144 Hz 零拷贝三缓冲换链、5 档 HiDPI 与 257 点 CIE-1931 感知亮度曲线桥接 `IODisplayParameters`
-  - [ ] 参照 `TurnipMetal` 淘汰 `metal2vulkan`，直接继承 Metal 基类 + 静态链接 Mesa Turnip (Adreno 730 GMEM/UBWC) + 独立进程编译器插件
-- **Phase 4（独立存储、多系统共存与无损升级 — Stage 0 守卫与只读分区规划工具已落地）**：
-  - [x] **Stage 0 触控多系统菜单 / 3 次启动失败自动回退守卫与 `BOOT.BIN` 只读映像校验（`boot/menu/liuqin_boot_guard.h` + `boot/config/multiboot.toml.in`）**：EDK2 + XNU 通用 96 B `LQBG` NVRAM 双副本记录、嵌入式 FIPS 180-4 SHA-256 校验与横/竖屏触控命中测试
+  - [x] **Adreno 730.1 (`0x07030001`) `TurnipMetal` 直连架构底座（`libLiuqinTurnipMetal.a` + `userland/turnip_metal/`）**：实现 A7xx PM4 Type-7 奇偶校验命令环、2 MiB GMEM 分块与 UBWC 4.0 布局计算、优先级直连提交队列与挂起看门狗恢复，以及独立进程 AIR→NIR→IR3 着色器编译器 IPC 协议
+  - [ ] 实机联调：对接 Mesa Turnip 用户态 Metal 插件与真机 WindowServer/Metal 压测
+- **Phase 4（独立存储、多系统共存与无损升级 — Stage 0 DXE 已编入 UEFI FD，只读分区规划工具已落地）**：
+  - [x] **Stage 0 触控多系统菜单 DXE 插件（`LiuqinBootGuardDxe.efi`）与 `BOOT.BIN` 只读映像校验**：已编入 12 GB / 8 GB `SILICIUM_UEFI.fd`（GUID `7A4E9C12-5D3B-48F1-A62E-8C19B40D73E5`），实现 `UniXNUMenuPlugin` 协议、双副本 UEFI NVRAM `LQBG` 自愈持久化、3 次失败自动回退与 GOP 触控/音量键界面
   - [x] **独立 `macos_esp` + `macos_nvram` + `macos` 4 KiB UFS 干跑分区规划器（`tools/partition_plan.py`）**：严格只读干跑，覆盖 512/256/128 GB SKU，1 MiB 对齐、拒绝触碰全部高通/小米关键分区、自动导出回滚清单与 `DRY_RUN=1` 保护的 `sgdisk` 脚本
-  - [ ] 将 `liuqin_boot_guard.h` 接入 `UniXNUPkg` 实机 UEFI 触控界面并评估升级至 macOS 27.3 正式版 `26C62`
-- **Phase 5（完整生态补齐）**：
-  - `AppleAuthStore`（Apple ID / App Store / iCloud / 推送）
-  - USB 3.0 5 Gbps Host/OTG + `FSA4480` DisplayPort Alt Mode 外接显示器
-  - SM8475 Iris2 VideoToolbox 硬件视频编解码、前后摄像头（IMX596 / S5KJN1）与 SLPI 自动旋转
+  - [ ] 实机验收 Stage 0 触控多系统菜单并评估升级至 macOS 27.3 正式版 `26C62`
+- **Phase 5（完整生态补齐 — USB 3.0/DP 外显、SLPI 旋转/光感与 AppleAuthStore 底座已编入 `arm64e`）**：
+  - [x] **USB 3.0 5 Gbps Host/OTG + `FSA4480` DisplayPort 1.4 Alt Mode 外接显示器（`libLiuqinUsbDp.a`）**：实现 `DWC3` + QMP 4nm Combo PHY + `i2c5` (`FSA4480@0x42` / NXP `eUSB2@0x4f`) + PMIC GLINK UCSI/ALTMODE（Pin D 2+2 并发与 Pin C 4-lane 外显）
+  - [x] **SLPI 自动旋转/ALS 光感 + `Mac17,11` `AppleAuthStore` 持久化身份桥接（`libLiuqinSensorsAuth.a`）**：实现零浮点 QMI/SSC 4 方向滞回旋转（含磁吸键盘强制横屏与平放死区）、ALS 自动亮度曲线，以及基于硬件 `unique-chip-id` 的确定性 Serial/MLB/ROM/UUID 与双副本 `LQAS` 存储
+  - [ ] SM8475 Iris2 VideoToolbox 硬件视频编解码、前后摄像头（IMX596 / S5KJN1）及全部 Phase 5 驱动实机联调
