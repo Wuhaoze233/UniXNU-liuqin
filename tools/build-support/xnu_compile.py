@@ -596,6 +596,8 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             '-I', mach_dir / 'bsd',
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/PrivateHeaders',
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/Headers',
+            '-I', fakeroot / 'usr/include',
+            '-I', fakeroot / 'usr/local/include',
             '-isysroot', fakeroot,
             '--target=arm64e-apple-driverkit25.0',
             '-x', 'c++', '-std=gnu++2b',
