@@ -867,6 +867,30 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         ],
     ))
 
+    # 11. Phase 5 SM8475 Iris2 / VPU2 Hardware Video Codec (HFI v6 + UBWC 4.0 VideoToolbox)
+    manifest.append(compile_archive(
+        'libLiuqinVideo.a',
+        sources=[
+            ROOT / 'drivers/soc/video/sm8475/LiuqinIris2.c',
+            ROOT / 'drivers/soc/video/sm8475/LiuqinVideoDriver.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/video/sm8475',
+        ],
+    ))
+
+    # 12. Phase 5 SM8475 Dual Camera (S5KJN1 50MP + IMX596 20MP) CAMSS / CCI v2 / Privacy Interlock
+    manifest.append(compile_archive(
+        'libLiuqinCamera.a',
+        sources=[
+            ROOT / 'drivers/soc/camera/sm8475/LiuqinCameraCamss.c',
+            ROOT / 'drivers/soc/camera/sm8475/LiuqinCameraDriver.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/camera/sm8475',
+        ],
+    ))
+
     if failures:
         raise RuntimeError(f'{len(failures)} driver translation unit(s) failed to compile (see errors above)')
 

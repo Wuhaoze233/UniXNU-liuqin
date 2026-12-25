@@ -109,6 +109,11 @@ def cmd_partition_plan(args: argparse.Namespace) -> int:
     return subprocess.run(cmd).returncode
 
 
+def cmd_handoff(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/handoff_pack.py'), *args.rest]
+    return subprocess.run(cmd).returncode
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     cmd = [sys.executable, str(ROOT / 'tools/check-repo.py')]
     if args.verify_xnu:
@@ -165,6 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser('partition-plan', help='Run read-only 4 KiB UFS dual-boot GPT partition planner')
     p.add_argument('rest', nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_partition_plan)
+
+    p = sub.add_parser('handoff', help='Verify CI artifacts, check local blobs, or pack scrubbed telemetry report')
+    p.add_argument('rest', nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_handoff)
 
     p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage/input/bus/boot offline checks')
     p.add_argument('--verify-xnu', action='store_true', help='Also fetch pinned XNU and apply full patch series')

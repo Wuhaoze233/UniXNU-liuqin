@@ -84,3 +84,19 @@ cmd = ["python3", "tests/sensors_auth/test_slpi_and_auth_identity.py"]
 [[test]]
 name = "gpu-turnip-metal-adreno730"
 cmd = ["python3", "tests/gpu/test_turnip_metal_adreno730.py"]
+
+[[test]]
+name = "handoff-pack-and-docs"
+cmd = ["python3", "tests/test_handoff_pack.py"]
+
+[[test]]
+name = "gpu-turnip-shader-compiler-daemon"
+cmd = ["python3", "tests/gpu/test_shader_compiler_daemon.py"]
+
+[[test]]
+name = "video-sm8475-iris2-vpu"
+cmd = ["python3", "tests/video/test_iris2_vpu.py"]
+
+[[test]]
+name = "camera-sm8475-camss-cci"
+cmd = ["python3", "tests/camera/test_camera_camss.py"]
