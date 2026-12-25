@@ -597,8 +597,9 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/PrivateHeaders',
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/Headers',
             '-isysroot', fakeroot,
+            '--target=arm64e-apple-driverkit25.0',
             '-x', 'c++', '-std=gnu++2b',
-            '-D__IIG=1', '-DDRIVERKIT=1', '-DDRIVERKIT_PRIVATE=1', '-DPLATFORM_DriverKit=1', '-DTARGET_OS_DRIVERKIT=1',
+            '-D__IIG=1', '-DDRIVERKIT=1', '-DDRIVERKIT_PRIVATE=1', '-DXNU_PLATFORM_DriverKit=1',
         ], env=env)
 
     net_src = work_dir / 'sources/IONetworkingFamily'
