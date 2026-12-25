@@ -40,3 +40,7 @@ cmd = ["python3", "tests/input/test_touch_geometry.py"]
 [[test]]
 name = "wifi-apple80211-scan"
 cmd = ["python3", "tests/wifi/test_apple80211_and_scan.py"]
+
+[[test]]
+name = "bluetooth-bd-addr-persistence"
+cmd = ["python3", "tests/bluetooth/test_bd_addr_persistence.py"]

@@ -29,6 +29,7 @@
 #include "qbt_transport.h"
 #include "SmmuBypass.h"
 #include "LiuqinWcnPower.h"
+#include "LiuqinBluetoothAddress.h"
 
 extern "C" {
 int armcpu_spi_attach(uint32_t intid, bool edge, void (*handler)(void *), void *context,
@@ -366,25 +367,93 @@ void btLog(void *, int level, const char *line) {
     if (level <= 4) printf("LQ103 BT [qbt] %s\n", line);
 }
 
+bool readSmallFile(const char *path, uint8_t *buf, size_t maxBytes, size_t *outLen) {
+    *outLen = 0;
+    vfs_context_t ctx = vfs_context_kernel();
+    vnode_t vp = NULLVP;
+    int err = vnode_open(path, FREAD, 0, 0, &vp, ctx);
+    if (err || !vp) return false;
+    struct vnode_attr va;
+    VATTR_INIT(&va);
+    VATTR_WANTED(&va, va_data_size);
+    err = vnode_getattr(vp, &va, ctx);
+    bool ok = false;
+    if (!err && vnode_vtype(vp) == VREG && va.va_data_size >= 6 && va.va_data_size <= maxBytes) {
+        int resid = 0;
+        const size_t n = size_t(va.va_data_size);
+        err = vn_rdwr(UIO_READ, vp, reinterpret_cast<caddr_t>(buf), int(n), 0,
+                      UIO_SYSSPACE, IO_NOAUTH, vfs_context_ucred(ctx), &resid, vfs_context_proc(ctx));
+        if (!err && resid == 0) {
+            *outLen = n;
+            ok = true;
+        }
+    }
+    vnode_close(vp, FREAD, ctx);
+    return ok;
+}
+
 bool publishAddressAndService() {
     IORegistryEntry *chosen = IORegistryEntry::fromPath("/chosen", gIODTPlane);
     if (!chosen) return false;
-    // Derive deterministic locally-administered BD_ADDR from /chosen/random-seed or machine-signature
-    uint64_t hash = 0xcbf29ce484222325ULL;
-    bool nonzero = false;
-    if (OSData *seed = OSDynamicCast(OSData, chosen->getProperty("random-seed"))) {
-        const uint8_t *p = static_cast<const uint8_t *>(seed->getBytesNoCopy());
-        for (unsigned i = 0; i < seed->getLength(); ++i) {
-            nonzero |= (p[i] != 0);
-            hash = (hash ^ p[i]) * 0x100000001b3ULL;
+
+    // Resolve a permanent BD_ADDR so macOS bluetoothd retains paired devices across reboots.
+    // Never hash /chosen/random-seed (which changes every boot).
+    const char *addrSource = "fallback";
+    bool resolved = false;
+    uint8_t macBuf[256] = {};
+    size_t macLen = 0;
+
+    static const char *const kBtMacPaths[] = {
+        "/private/var/ngpu/firmware/qca/bt_mac.bin",
+        "/private/var/ngpu/firmware/qca/bd_addr.bin",
+    };
+    for (const char *path : kBtMacPaths) {
+        if (readSmallFile(path, macBuf, sizeof(macBuf), &macLen) &&
+            liuqin_bt_parse_mac_blob(macBuf, macLen, gBt->address)) {
+            addrSource = "factory-bt";
+            resolved = true;
+            break;
         }
     }
-    if (!nonzero) {
-        // Fallback deterministic address for liuqin (locally administered unicast)
-        hash = 0x4c495551494eULL;
+    if (!resolved) {
+        static const char *const kWifiMacPaths[] = {
+            "/private/var/ngpu/firmware/qca/wlan_mac.bin",
+            "/private/var/ngpu/firmware/ath11k/WCN6855/hw2.0/wlan_mac.bin",
+        };
+        uint8_t wifiMac[6] = {};
+        for (const char *path : kWifiMacPaths) {
+            if (readSmallFile(path, macBuf, sizeof(macBuf), &macLen) &&
+                liuqin_bt_parse_mac_blob(macBuf, macLen, wifiMac) &&
+                liuqin_bt_derive_from_wifi_mac(wifiMac, gBt->address)) {
+                addrSource = "factory-wifi+1";
+                resolved = true;
+                break;
+            }
+        }
     }
-    for (unsigned i = 0; i < 6; ++i) gBt->address[i] = uint8_t(hash >> (i * 8));
-    gBt->address[0] = uint8_t((gBt->address[0] & 0xfe) | 0x02);
+    if (!resolved) {
+        if (OSData *chipId = OSDynamicCast(OSData, chosen->getProperty("unique-chip-id"))) {
+            if (liuqin_bt_derive_from_hw_id(
+                    static_cast<const uint8_t *>(chipId->getBytesNoCopy()),
+                    chipId->getLength(), gBt->address)) {
+                addrSource = "unique-chip-id";
+                resolved = true;
+            }
+        }
+    }
+    if (!resolved) {
+        if (OSData *sig = OSDynamicCast(OSData, chosen->getProperty("machine-signature"))) {
+            if (liuqin_bt_derive_from_hw_id(
+                    static_cast<const uint8_t *>(sig->getBytesNoCopy()),
+                    sig->getLength(), gBt->address)) {
+                addrSource = "machine-signature";
+                resolved = true;
+            }
+        }
+    }
+    if (!resolved) {
+        liuqin_bt_fallback_addr(gBt->address);
+    }
 
     IORegistryEntry *node = IORegistryEntry::fromPath("/arm-io/bluetooth", gIODTPlane);
     OSData *encoding = node ? OSDynamicCast(OSData, node->getProperty("transport-encoding")) : nullptr;
@@ -421,10 +490,10 @@ bool publishAddressAndService() {
     }
     if (node) node->release();
     chosen->release();
-    printf("LQ103 BT addr=%02x:%02x:%02x:%02x:%02x:%02x dt=%u wire=%u baud=%u pub=%u\n",
+    printf("LQ103 BT addr=%02x:%02x:%02x:%02x:%02x:%02x src=%s dt=%u wire=%u baud=%u pub=%u\n",
            gBt->address[0], gBt->address[1], gBt->address[2],
            gBt->address[3], gBt->address[4], gBt->address[5],
-           node ? 1u : 0u, wire, baud, published ? 1u : 0u);
+           addrSource, node ? 1u : 0u, wire, baud, published ? 1u : 0u);
     return published;
 }
 
