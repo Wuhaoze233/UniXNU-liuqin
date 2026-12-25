@@ -187,6 +187,26 @@ def rewrite_xnu_for_linux(xnu_work: Path, fakeroot: Path) -> None:
             text = text.replace('#include <sys/types.h>', '#include <sys/types.h>\n#include <sys/stat.h>', 1)
         kst.write_text(text, encoding='utf-8')
 
+    ptrauth_old = (
+        '#define OS_PTRAUTH_SIGNED_PTR_AUTH_NULL(type) '
+        '__ptrauth(ptrauth_key_process_independent_data, 1, '
+        'ptrauth_string_discriminator(type), "authenticates-null-values")'
+    )
+    ptrauth_new = (
+        '#if defined(__apple_build_version__)\n'
+        + ptrauth_old + '\n'
+        '#else\n'
+        '#define OS_PTRAUTH_SIGNED_PTR_AUTH_NULL(type) '
+        '__ptrauth(ptrauth_key_process_independent_data, 1, ptrauth_string_discriminator(type))\n'
+        '#endif'
+    )
+    for rel in ('libkern/os/base.h', 'iokit/IOKit/IOCircularDataQueueImplementation.h'):
+        hdr = xnu_work / rel
+        if hdr.is_file():
+            text = hdr.read_text(encoding='utf-8')
+            if ptrauth_old in text and '#if defined(__apple_build_version__)\n' + ptrauth_old not in text:
+                hdr.write_text(text.replace(ptrauth_old, ptrauth_new), encoding='utf-8')
+
     (fakeroot / 'usr/include').mkdir(parents=True, exist_ok=True)
     shutil.copy2(LINUX_TOOLS / 'TargetConditionals.h', fakeroot / 'usr/include/TargetConditionals.h')
 
