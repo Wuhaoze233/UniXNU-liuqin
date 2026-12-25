@@ -60,7 +60,7 @@ SEEK_NEW = '''\tif (offset != lseek(fd, offset, SEEK_SET)) {
 ARM64E_EXTRA_FLAGS = (
     '-fptrauth-function-pointer-type-discrimination '
     '-mllvm -disable-atexit-based-global-dtor-lowering '
-    '-D__ARM_ARCH_8_2__=1 -D__ARM_ARCH_8_3__=1 -D__ARM_ARCH_8_4__=1 -D__ARM_ARCH_8_5__=1'
+    '-D__ARM_ARCH_8_2__=1 -D__ARM_ARCH_8_3__=1'
 )
 
 DRIVER_WERROR_FLAGS = [

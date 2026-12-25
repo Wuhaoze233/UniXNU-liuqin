@@ -79,7 +79,8 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h /
       - name: Restore ccache for arm64e XNU & driver compilation
-        uses: actions/cache@v4
+        id: ccache-restore
+        uses: actions/cache/restore@v4
         with:
           path: .ccache-arm64e
           key: liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-${{ github.sha }}
@@ -104,6 +105,7 @@ jobs:
             bash -lc '
               set -euo pipefail
               ccache -z || true
+              trap "chmod -R a+rX /ccache /workspace/out/kernel 2>/dev/null || true" EXIT
               python3 tools/build-support/xnu_compile.py all \
                 --work-dir /work \
                 --out-dir /workspace/out/kernel \
@@ -112,6 +114,12 @@ jobs:
               sha256sum /workspace/out/kernel/* > /workspace/out/kernel/SHA256SUMS.txt
               cat /workspace/out/kernel/SHA256SUMS.txt
             '
+      - name: Save ccache for arm64e XNU & driver compilation
+        if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache-arm64e
+          key: liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         with:
           name: liuqin-kernel-and-drivers-arm64e
