@@ -11,6 +11,27 @@ static uint32_t fifo_words(uint32_t param)
     return words ? words : 16u;
 }
 
+void geni_i2c_se_init(const GeniIo *io)
+{
+    if (!io || !io->read || !io->write) return;
+    /* 1. geni_se_irq_clear: clear stale GSI, master, secondary and DMA IRQ status. */
+    io->write(io->ctx, GENI_GSI_EVENT_EN, 0);
+    io->write(io->ctx, GENI_M_IRQ_CLEAR, 0xffffffffu);
+    io->write(io->ctx, GENI_S_IRQ_CLEAR, 0xffffffffu);
+    io->write(io->ctx, GENI_DMA_TX_IRQ_CLR, 0xffffffffu);
+    io->write(io->ctx, GENI_DMA_RX_IRQ_CLR, 0xffffffffu);
+    io->write(io->ctx, GENI_SE_IRQ_EN, 0xffffffffu);
+    /* 2. geni_se_io_init: enable core/DMA clocks, drive serial output muxes, load defaults. */
+    io->write(io->ctx, GENI_CGC_CTRL, io->read(io->ctx, GENI_CGC_CTRL) | 0x7fu);
+    io->write(io->ctx, GENI_DMA_GENERAL_CFG, io->read(io->ctx, GENI_DMA_GENERAL_CFG) | 0xfu);
+    io->write(io->ctx, GENI_OUTPUT_CTRL, 0x7fu);
+    io->write(io->ctx, GENI_FORCE_DEFAULT, 1u);
+    /* 3. geni_se_io_set_mode (FIFO): keep top-level IRQ enables and disable DMA/GSI paths. */
+    io->write(io->ctx, GENI_SE_IRQ_EN, io->read(io->ctx, GENI_SE_IRQ_EN) | GENI_SE_ALL_IRQ_EN);
+    io->write(io->ctx, GENI_DMA_MODE, io->read(io->ctx, GENI_DMA_MODE) & ~1u);
+    io->write(io->ctx, GENI_GSI_EVENT_EN, 0);
+}
+
 int geni_i2c_prepare(GeniI2c *g, const GeniIo *io, uint8_t address, uint32_t *config)
 {
     for (unsigned i = 0; i < sizeof *g; ++i) ((uint8_t *)g)[i] = 0;
@@ -102,6 +123,28 @@ int geni_i2c_start_read_buffer(GeniI2c *g, const uint8_t *command, uint32_t comm
     g->reading = 1; g->error = GeniOk;
     g->rx_buffer = buffer; g->rx_done = 0; g->rx_total = length;
     write_command(g, command, command_length, 1);
+    return 0;
+}
+
+int geni_i2c_start_bus_clear(GeniI2c *g)
+{
+    if (g->phase != GeniIdle) return -1;
+    g->reading = 0; g->hold = 0; g->error = GeniOk;
+    g->tx_buffer = 0; g->rx_buffer = 0;
+    wr(g, GENI_TX_WATERMARK, 0);
+    wr(g, GENI_M_CMD0, GENI_OP_BUS_CLEAR << 27);
+    g->phase = GeniWriteDone;
+    return 0;
+}
+
+int geni_i2c_start_stop_on_bus(GeniI2c *g)
+{
+    if (g->phase != GeniIdle) return -1;
+    g->reading = 0; g->hold = 0; g->error = GeniOk;
+    g->tx_buffer = 0; g->rx_buffer = 0;
+    wr(g, GENI_TX_WATERMARK, 0);
+    wr(g, GENI_M_CMD0, GENI_OP_STOP_ON_BUS << 27);
+    g->phase = GeniWriteDone;
     return 0;
 }
 

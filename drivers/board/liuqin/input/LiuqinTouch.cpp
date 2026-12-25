@@ -2,6 +2,7 @@
 // NT36532 standard coordinate firmware on SM8475 QUP0 SE4. The Linux
 // nt36523 driver supplies report geometry (10 firmware units per pixel).
 #include "LiuqinInputBoard.h"
+#include "LiuqinTouchPanel.h"
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <kern/task.h>
 extern "C" {
@@ -10,6 +11,10 @@ extern "C" {
 #include "SmmuBypass.h"
 extern const uint8_t liuqin_touch_firmware[];
 extern const uint64_t liuqin_touch_firmware_size;
+extern const uint8_t liuqin_touch_firmware_csot[] __attribute__((weak));
+extern const uint64_t liuqin_touch_firmware_csot_size __attribute__((weak));
+extern const uint8_t liuqin_touch_firmware_tm[] __attribute__((weak));
+extern const uint64_t liuqin_touch_firmware_tm_size __attribute__((weak));
 extern volatile int32_t native_keyboard_hid_stats[6];
 }
 namespace {
@@ -23,7 +28,7 @@ struct Touch {
     nvt_fw fw = {};
     volatile unsigned pending = 0;
     volatile unsigned irqs = 0;
-    unsigned frames=0, errors=0;
+    unsigned frames=0, errors=0, activeContacts=0;
     uint16_t lastX=0, lastY=0;
     bool down=false;
 };
@@ -127,13 +132,27 @@ bool setup() {
     printf("LQ103 TOUCH identify err=%d id=%02x%02x%02x%02x%02x%02x\n",rc,
         touch->chip.id[0],touch->chip.id[1],touch->chip.id[2],touch->chip.id[3],touch->chip.id[4],touch->chip.id[5]);
     if (rc || touch->chip.map->event_buf!=0x125800) return false;
-    rc=nvt_fw_parse(&touch->fw,liuqin_touch_firmware,liuqin_touch_firmware_size);
+    uint32_t fwArg = 0;
+    const bool hasFwArg = PE_parse_boot_argn("touch-fw", &fwArg, sizeof(fwArg)) != 0;
+    const LiuqinTouchFirmwareTable fwTable = {
+        liuqin_touch_firmware,
+        liuqin_touch_firmware_size,
+        liuqin_touch_firmware_csot,
+        &liuqin_touch_firmware_csot_size ? liuqin_touch_firmware_csot_size : 0,
+        liuqin_touch_firmware_tm,
+        &liuqin_touch_firmware_tm_size ? liuqin_touch_firmware_tm_size : 0,
+    };
+    const LiuqinTouchFirmwareChoice chosen = liuqinSelectTouchFirmware(fwArg, hasFwArg, fwTable);
+    printf("LQ103 TOUCH firmware select=%s bytes=%llu bootarg=%d:%u\n",
+        chosen.name, static_cast<unsigned long long>(chosen.size), hasFwArg ? 1 : 0, fwArg);
+    if (!chosen.bytes || !chosen.size) return false;
+    rc=nvt_fw_parse(&touch->fw, chosen.bytes, chosen.size);
     if (!rc) rc=nvt_download_firmware(&touch->chip,&touch->fw);
     if (rc) {printf("LQ103 TOUCH firmware err=%d stage=%u crc=0x%x\n",rc,touch->chip.dl_stage,touch->chip.crc_flags);return false;}
     nvt_fw_info info={};
     rc=nvt_get_fw_info(&touch->chip,&info);
     printf("LQ103 TOUCH firmware ready err=%d extent=%ux%u ver=%u\n",rc,info.abs_x_max,info.abs_y_max,info.fw_ver);
-    if (rc || info.defaulted || info.abs_x_max!=18000 || info.abs_y_max!=28800) return false;
+    if (rc || info.defaulted || info.abs_x_max!=kLiuqinTouchRawMaxX || info.abs_y_max!=kLiuqinTouchRawMaxY) return false;
     // Use ordinary firmware contact reports; do not enable Sheng's THP matrix mode.
     if (!armcpu_spi_share || armcpu_spi_share(32+208,irq,nullptr)) return false;
     touch->irq.rising();
@@ -143,18 +162,12 @@ void frame() {
     uint8_t data[65]={};
     if (nvt_read(&touch->chip,touch->chip.map->event_buf,data,sizeof(data))) {++touch->errors;return;}
     ++touch->frames;
-    bool down=false;
-    uint16_t x=touch->lastX,y=touch->lastY;
-    for (unsigned i=0;i<10;++i) {
-        const uint8_t *p=data+6*i;
-        const unsigned id=p[0]>>3,state=p[0]&7;
-        if (!id || id>10 || (state!=1 && state!=2)) continue;
-        unsigned px=(unsigned(p[1])<<8)|p[2],py=(unsigned(p[3])<<8)|p[4];
-        if (px>=18000 || py>=28800) continue;
-        // Invert NativeLegacyDisplay's landscape-to-panel copy:
-        // physical row = logical X, physical column = 1799 - logical Y.
-        x=py/10; y=1799-px/10; down=true; break;
-    }
+    LiuqinTouchContact contacts[kLiuqinTouchMaxContacts];
+    const unsigned count = liuqinDecodeTouchFrame(data, contacts);
+    touch->activeContacts = count;
+    const bool down = count > 0;
+    const uint16_t x = down ? contacts[0].x : touch->lastX;
+    const uint16_t y = down ? contacts[0].y : touch->lastY;
     if (down || touch->down) {
         uint8_t report[]={0x1b,uint8_t(down),uint8_t(x),uint8_t(x>>8),uint8_t(y),uint8_t(y>>8)};
         sheng_keyboard_cover_input(liuqin_touch_hid(),report,sizeof(report));
@@ -171,8 +184,8 @@ void worker(void *,wait_result_t) {
         if (!__atomic_load_n(&touch->pending,__ATOMIC_ACQUIRE)) thread_block(THREAD_CONTINUE_NULL);
         else clear_wait(current_thread(),THREAD_AWAKENED);
         if (__atomic_exchange_n(&touch->pending,0,__ATOMIC_ACQ_REL)) frame();
-        if(++ticks%50==0)printf("LQ103 TOUCH STAT irq=%u frames=%u errors=%u pin=%u cfg=%x hid=%d/%d/%d last=%x xy=%u/%u down=%u\n",
-            touch->irqs,touch->frames,touch->errors,touch->irq.level(),lqRead(touch->irq.va,8),
+        if(++ticks%50==0)printf("LQ103 TOUCH STAT irq=%u frames=%u errors=%u contacts=%u pin=%u cfg=%x hid=%d/%d/%d last=%x xy=%u/%u down=%u\n",
+            touch->irqs,touch->frames,touch->errors,touch->activeContacts,touch->irq.level(),lqRead(touch->irq.va,8),
             native_keyboard_hid_stats[0],native_keyboard_hid_stats[1],native_keyboard_hid_stats[2],
             native_keyboard_hid_stats[5],touch->lastX,touch->lastY,touch->down);
     }

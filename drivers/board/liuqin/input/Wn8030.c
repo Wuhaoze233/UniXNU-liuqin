@@ -194,3 +194,75 @@ unsigned wn8030_pointer_report(struct wn8030_pointer *state, const uint8_t touch
     return WN8030_POINTER_REPORT;
 }
 
+static int wn8030_valid_marker(uint8_t mark)
+{
+    return mark == 0x39u || mark == 0x4au || mark == 0x5bu || mark == 0x6cu;
+}
+
+static int wn8030_subpacket_lens(uint8_t id, uint32_t *wire_len, uint32_t *report_len)
+{
+    switch (id) {
+    case WN8030_MOUSE_ID: *wire_len = WN8030_MOUSE_REPORT; *report_len = WN8030_MOUSE_REPORT; return 0;
+    case WN8030_KEYBOARD_ID: *wire_len = WN8030_KEYBOARD_REPORT; *report_len = WN8030_KEYBOARD_REPORT; return 0;
+    case WN8030_CONSUMER_ID: *wire_len = WN8030_CONSUMER_WIRE; *report_len = WN8030_CONSUMER_REPORT; return 0;
+    case WN8030_TOUCHPAD_ID: *wire_len = WN8030_TOUCHPAD_REPORT; *report_len = WN8030_TOUCHPAD_REPORT; return 0;
+    case WN8030_VENDOR16_ID: *wire_len = WN8030_VENDOR16_WIRE; *report_len = 0; return 0;
+    case WN8030_VENDOR32_ID: *wire_len = WN8030_VENDOR32_WIRE; *report_len = 0; return 0;
+    default: return -1;
+    }
+}
+
+int wn8030_parse_stream(const uint8_t frame[WN8030_FRAME_BYTES], wn8030_report_cb cb, void *ctx)
+{
+    if (!frame || frame[0] != 0x57u) return -1;
+    if (frame[2] == 0x00u) return 0;
+    if (!wn8030_valid_marker(frame[2])) return -1;
+    int count = 0;
+    uint32_t at = 3u;
+    while (at < WN8030_FRAME_BYTES && frame[at]) {
+        uint32_t wire = 0, report = 0;
+        if (wn8030_subpacket_lens(frame[at], &wire, &report) != 0) break;
+        if (wire > WN8030_FRAME_BYTES - at) break;
+        ++count;
+        if (report && cb) cb(ctx, frame[at], frame + at, report);
+        at += wire;
+    }
+    return count;
+}
+
+int wn8030_extract_version(const uint8_t frame[WN8030_FRAME_BYTES], char out[WN8030_VERSION_MAX])
+{
+    if (!frame || !out || frame[0] != 0x57u || !wn8030_valid_marker(frame[2])) return -1;
+    uint32_t at = 3u;
+    while (at < WN8030_FRAME_BYTES && frame[at]) {
+        uint32_t wire = 0, report = 0;
+        if (wn8030_subpacket_lens(frame[at], &wire, &report) != 0 || wire > WN8030_FRAME_BYTES - at) break;
+        const uint8_t *p = frame + at;
+        if (p[0] == WN8030_VENDOR32_ID && p[2] == 0x18u && p[3] == 0x80u && p[4] == 0x01u) {
+            uint32_t len = 0;
+            while (len < WN8030_VERSION_MAX - 1u && p[7u + len] != 0) {
+                const uint8_t ch = p[7u + len];
+                if (ch < 0x20u || ch > 0x7eu) return -1;
+                out[len++] = (char)ch;
+            }
+            if (!len) return -1;
+            out[len] = '\0';
+            return 0;
+        }
+        at += wire;
+    }
+    return -1;
+}
+
+void wn8030_mouse_to_pointer(const uint8_t mouse[WN8030_MOUSE_REPORT], uint8_t out[WN8030_POINTER_REPORT])
+{
+    for (uint32_t i = 0; i < WN8030_POINTER_REPORT; ++i) out[i] = mouse[i];
+    out[0] = WN8030_POINTER_ID;
+    out[1] &= 3u;
+    int32_t wheel = (int16_t)((uint16_t)mouse[6] | ((uint16_t)mouse[7] << 8));
+    if (wheel > 127) wheel = 127;
+    if (wheel < -127) wheel = -127;
+    out[6] = (uint8_t)(int8_t)wheel;
+    out[7] = 0;
+}
+

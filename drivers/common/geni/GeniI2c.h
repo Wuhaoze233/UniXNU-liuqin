@@ -13,9 +13,14 @@ extern "C" {
 #endif
 
 /* Serial engine registers (offsets in the engine's 16 KiB window). */
-#define GENI_FW_REVISION 0x68u
-#define GENI_IF_DISABLE 0x64u
+#define GENI_FORCE_DEFAULT 0x20u
+#define GENI_OUTPUT_CTRL 0x24u
+#define GENI_CGC_CTRL 0x28u
+#define GENI_SE_STATUS 0x40u
 #define GENI_CLK_CFG 0x48u
+#define GENI_IF_DISABLE 0x64u
+#define GENI_FW_REVISION 0x68u
+#define GENI_CLK_SEL 0x7cu
 #define GENI_BYTE_GRAN 0x254u
 #define GENI_DMA_MODE 0x258u
 #define GENI_TX_PACK0 0x260u
@@ -30,6 +35,7 @@ extern "C" {
 #define GENI_M_IRQ_STATUS 0x610u
 #define GENI_M_IRQ_EN 0x614u
 #define GENI_M_IRQ_CLEAR 0x618u
+#define GENI_S_IRQ_CLEAR 0x648u
 #define GENI_TX_FIFO 0x700u
 #define GENI_RX_FIFO 0x780u
 #define GENI_TX_FIFO_STATUS 0x800u
@@ -37,11 +43,19 @@ extern "C" {
 #define GENI_TX_WATERMARK 0x80cu
 #define GENI_RX_WATERMARK 0x810u
 #define GENI_RX_RFR_WATERMARK 0x814u
+#define GENI_SE_IOS 0x908u              /* bit 0 = SDA (IO1), bit 1 = SCL (IO2) */
+#define GENI_DMA_TX_IRQ_CLR 0xc44u
+#define GENI_DMA_RX_IRQ_CLR 0xd44u
+#define GENI_GSI_EVENT_EN 0xe18u
 #define GENI_SE_IRQ_EN 0xe1cu
 #define GENI_HW_PARAM_0 0xe24u          /* bits 21:16 TX FIFO depth in words */
 #define GENI_HW_PARAM_1 0xe28u          /* bits 21:16 RX FIFO depth in words */
+#define GENI_DMA_GENERAL_CFG 0xe30u
 #define GENI_TX_FIFO_WORDS(status) ((status) & 0x0fffffffu)
 #define GENI_RX_FIFO_WORDS(status) ((status) & 0x01ffffffu)
+#define GENI_IOS_SDA (1u << 0)
+#define GENI_IOS_SCL (1u << 1)
+#define GENI_IOS_BUS_IDLE (GENI_IOS_SDA | GENI_IOS_SCL)
 
 /* M_IRQ bits. */
 #define GENI_M_CMD_DONE (1u << 0)
@@ -58,11 +72,14 @@ extern "C" {
 /* What the engine is set to raise its line for. */
 #define GENI_M_IRQ_WANTED (GENI_M_CMD_DONE | GENI_M_ERRORS | GENI_M_CMD_CANCEL | GENI_M_CMD_ABORT | GENI_M_TX_WATERMARK)
 #define GENI_SE_M_IRQ_EN (1u << 2)
+#define GENI_SE_ALL_IRQ_EN 0xfu
 #define GENI_CMD_CTRL_ABORT (1u << 1)
 #define GENI_CMD_CTRL_CANCEL (1u << 2)
 #define GENI_PROTO_I2C 3u
 #define GENI_OP_WRITE 1u
 #define GENI_OP_READ 2u
+#define GENI_OP_BUS_CLEAR 6u
+#define GENI_OP_STOP_ON_BUS 7u
 #define GENI_STOP_STRETCH (1u << 2)
 
 typedef struct {
@@ -92,6 +109,8 @@ typedef struct {
     uint32_t tx_fifo_words, rx_fifo_words;
 } GeniI2c;
 
+/* Initializes a cold GENI serial engine in FIFO mode (Linux geni_se_irq_clear + geni_se_io_init + geni_se_io_set_mode). */
+void geni_i2c_se_init(const GeniIo *io);
 /* Checks the engine runs the I2C firmware with its clock and timing set (the boot loader's), selects FIFO mode with 8-bit packing and
  * enables the interrupts this core needs. Returns 0, or -1 when the engine is not usable. *config: proto << 24 | M_CLK_CFG bits 23:0. */
 int geni_i2c_prepare(GeniI2c *g, const GeniIo *io, uint8_t address, uint32_t *config);
@@ -105,6 +124,9 @@ int geni_i2c_start_read_bytes(GeniI2c *g, const uint8_t *bytes, uint32_t length,
  * read length bytes into buffer. RX watermark and last interrupts are enabled for the read only. */
 int geni_i2c_start_write_buffer(GeniI2c *g, const uint8_t *bytes, uint32_t length);
 int geni_i2c_start_read_buffer(GeniI2c *g, const uint8_t *command, uint32_t command_length, uint8_t *buffer, uint32_t length);
+/* Bus recovery commands: I2C_BUS_CLEAR (clocks SCL to release a wedged slave) and I2C_STOP_ON_BUS (releases a stretched bus). */
+int geni_i2c_start_bus_clear(GeniI2c *g);
+int geni_i2c_start_stop_on_bus(GeniI2c *g);
 /* Feeds M_IRQ status bits (already cleared by whoever read them). Returns GeniPending, GeniDone (read value in g->data) or GeniFailed. */
 int geni_i2c_event(GeniI2c *g, uint32_t status);
 /* Reads and clears the status itself, then as geni_i2c_event (for a timer poll; the interrupt handler does the same in its context). */

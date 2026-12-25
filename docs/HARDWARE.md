@@ -18,8 +18,8 @@
 | --- | --- | --- |
 | **屏幕与背光** | 11" 1800×2880（横屏 2880×1800）双 DSI DSC LCD + Kinetic **KTZ8866** (`i2c1@0x984000`, `0x11`) | 60/120/144 Hz；两家面板：**华星 CSOT (`0x5973` / `m81_42_02_0b`)** 与 **天马 Tianma (`0x5974` / `m81_36_02_0a`)** |
 | **GPU** | **Adreno 730.1** (`0x3d00000`), GMU (`0x3d6a000`, PDC `0xb290000`), GPU SMMU (`0x3da0000`) | 需 `pmap_sync_wimg` 补丁修复高位内存 Write-Combining |
-| **触控与触控笔** | **Novatek NT36532** 双级联 SPI4 (`0x990000`, QUP `0x9c0000`, IRQ `gpio21`, SMMU `0x5a3`) | 华星/天马固件混用会左右反转；支持小米灵感触控笔 2（Phase 1 适配） |
-| **磁吸键盘盖** | **Nanosic WN8030** (`i2c13@0xa94000`, `0x4c`, `pm8350c_l12`/`l13`, GPIOs 42/46/48/49/50/62/83) | 固定 68 字节包，含键盘、媒体键与触控板报告 |
+| **触控与触控笔** | **Novatek NT36532** 双级联 SPI4 (`0x990000`, QUP `0x9c0000`, IRQ `gpio21`, SMMU `0x5a3`) | 华星/天马固件混用会左右反转，支持 `touch-fw=0`（华星）/ `touch-fw=1`（天马）与 10 点坐标解码；支持小米灵感触控笔 2（Phase 1 适配） |
+| **磁吸键盘盖** | **Nanosic WN8030** (`i2c13@0xa94000`, `0x4c`, `pm8350c_l12`/`l13`, GPIOs 42/46/48/49/50/62/83) | 固定 68 字节多报告流（`0x02`/`0x05`/`0x06`/`0x19`），已补齐 GENI SE 初始化、DFS 回退、总线清除与 `hid-nanosic` 重试/复位恢复 |
 | **Wi-Fi / 蓝牙** | **WCN6855 / QCA6490**（PCIe0 `ath11k` + UART20 `0x894000` 3.2 Mbps） | 小米校准 `bd_m81gf.elf`；Wi-Fi SMMU `cb73` SID `0x1c01`；BT SMMU bypass `0x483` |
 | **音频** | **4× Cirrus Logic CS35L41** (`0x40..0x43`) + **WCD9380** 麦克风 | 经 SoundWire / LPASS / ADSP AudioReach；需本机 `persist` 扬声器校准与 `0 dB` 增益保护 |
 | **USB-C / 外显** | Synopsys **DWC3** + QMP USB 3.0 + NXP eUSB2 (`0x4f`) + UCSI + **FSA4480** (`0x42`) | 硬件支持 USB-C DisplayPort Alt Mode 外接显示器 |

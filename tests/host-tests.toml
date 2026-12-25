@@ -28,3 +28,11 @@ cmd = ["python3", "tests/storage/test_apfs_grow.py"]
 [[test]]
 name = "storage-ufs-transport"
 cmd = ["python3", "tests/storage/test_ufs_transport.py"]
+
+[[test]]
+name = "input-wn8030-geni-i2c"
+cmd = ["python3", "tests/input/test_wn8030_and_geni_i2c.py"]
+
+[[test]]
+name = "input-touch-geometry"
+cmd = ["python3", "tests/input/test_touch_geometry.py"]

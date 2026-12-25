@@ -43,16 +43,24 @@ enum {Wn8030RomIdle = 0, Wn8030RomHeader = 1, Wn8030RomVerified = 3};
 #define WN8030_BACKLIGHT_MAX 100u
 
 /* Input report sizes, report ID included. */
+#define WN8030_MOUSE_REPORT 8u
 #define WN8030_KEYBOARD_REPORT 9u
 #define WN8030_CONSUMER_REPORT 3u
+#define WN8030_CONSUMER_WIRE 5u
 #define WN8030_TOUCHPAD_REPORT 21u
+#define WN8030_VENDOR16_WIRE 16u
+#define WN8030_VENDOR32_WIRE 32u
+#define WN8030_VERSION_MAX 21u
 /* Touchpad report: buttons, three fingers of {flags (bit 0 tip, 1 in range, 2 confidence), contact id, X, Y (little-endian)}, count. */
 #define WN8030_TOUCHPAD_FINGERS 3u
 #define WN8030_TOUCHPAD_X_MAX 2879u
 #define WN8030_TOUCHPAD_Y_MAX 1799u
+#define WN8030_MOUSE_ID 0x02u
 #define WN8030_KEYBOARD_ID 0x05u
 #define WN8030_CONSUMER_ID 0x06u
 #define WN8030_TOUCHPAD_ID 0x19u
+#define WN8030_VENDOR16_ID 0x22u
+#define WN8030_VENDOR32_ID 0x23u
 
 enum {
     Wn8030Invalid = 0,      /* no frame (bad magic or empty) */
@@ -75,6 +83,8 @@ typedef struct {
     int16_t x, y, z;
 } Wn8030Frame;
 
+typedef void (*wn8030_report_cb)(void *ctx, uint8_t report_id, const uint8_t *report, uint32_t length);
+
 uint8_t wn8030_sum8(const uint8_t *bytes, uint32_t length);
 /* The sum of little-endian 32-bit words over length bytes (bytes past the end read as zero). */
 uint32_t wn8030_sum32(const uint8_t *bytes, uint32_t length);
@@ -95,6 +105,14 @@ uint32_t wn8030_data_command(uint8_t out[1 + WN8030_DATA_COMMAND_BYTES], const u
 /* Classifies one frame read from register 0x4c. */
 int wn8030_parse(const uint8_t frame[WN8030_FRAME_BYTES], Wn8030Frame *out);
 
+/* Parses a 68-byte liuqin WN8030 bridge frame containing stacked back-to-back HID/vendor subpackets (matching Linux hid-nanosic.c).
+ * Invokes cb for every HID report (0x02 mouse, 0x05 keyboard, 0x06 consumer, 0x19 touchpad) and skips 0x22/0x23 vendor diagnostics.
+ * Returns the number of parsed subpackets (>= 0), or -1 if magic/marker is invalid. */
+int wn8030_parse_stream(const uint8_t frame[WN8030_FRAME_BYTES], wn8030_report_cb cb, void *ctx);
+
+/* Extracts an ASCII firmware version string from a 0x23 vendor packet inside a 68-byte frame. Returns 0 on success, -1 otherwise. */
+int wn8030_extract_version(const uint8_t frame[WN8030_FRAME_BYTES], char out[WN8030_VERSION_MAX]);
+
 /* The touchpad report as the host's device takes it: Y counted from the other edge (the controller's Y grows toward the hinge) and a
  * touching contact without confidence (a palm) sent as lifted, since iPadOS's trackpad filter fails on a touching palm that is the last
  * contact of a frame. Returns the number of contacts sent as lifted. */
@@ -114,6 +132,8 @@ struct wn8030_pointer {
 };
 unsigned wn8030_pointer_report(struct wn8030_pointer *state, const uint8_t touchpad[WN8030_TOUCHPAD_REPORT],
                                uint8_t out[WN8030_POINTER_REPORT]);
+/* Translates a raw WN8030 mouse report (ID 0x02) into the macOS HID pointer report (ID 0x1a). */
+void wn8030_mouse_to_pointer(const uint8_t mouse[WN8030_MOUSE_REPORT], uint8_t out[WN8030_POINTER_REPORT]);
 
 /* The reports that release every key, consumer usage and finger (input gated off). */
 void wn8030_release_reports(uint8_t keyboard[WN8030_KEYBOARD_REPORT], uint8_t consumer[WN8030_CONSUMER_REPORT],

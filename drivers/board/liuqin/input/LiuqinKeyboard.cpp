@@ -13,12 +13,18 @@ extern "C" void cover_init(void) __asm__("__GLOBAL__sub_I_KeyboardCover.cpp");
 extern "C" IOService *sheng_keyboard_cover_allocate(void);
 extern "C" IOService *liuqin_touch_hid_allocate(void);
 namespace {
+constexpr unsigned kResetAssertMs = 100;  // NANOSIC_RESET_ASSERT_MS
+constexpr unsigned kResetReadyMs = 500;   // NANOSIC_RESET_READY_MS
+constexpr unsigned kWakeRetryMs = 25;     // NANOSIC_I2C_RETRY_US (25 ms)
+constexpr unsigned kMaxResetRecoveries = 5;
+
 struct Keyboard {
     LqRegion gcc, se;
     LqPin reset, wake, power, irq, status, sda, scl;
     GeniI2c bus = {};
     volatile unsigned pending = 0;
     unsigned frames = 0, reports = 0, errors = 0, reads = 0, keys = 0;
+    unsigned consecutiveErrors = 0, resets = 0, busClears = 0;
     volatile unsigned irqs = 0;
 };
 Keyboard *kb;
@@ -32,6 +38,62 @@ void irq(void *) {
         __atomic_fetch_add(&kb->pending, 1, __ATOMIC_RELEASE);
         thread_wakeup((event_t)&kb->pending);
     }
+}
+bool configureI2c13Clock(uintptr_t gcc, uintptr_t se, unsigned *selectedLevel, bool *usedDfs) {
+    const uintptr_t rcg = gcc + 0x28618;
+    const uint32_t dfs = lqRead(rcg, 0x14);
+    if (dfs & 1u) {
+        for (unsigned i = 0; i < 8; ++i) {
+            if (lqClockHz(lqRead(rcg, 0x1c + i * 4), lqRead(rcg, 0x5c + i * 4), lqRead(rcg, 0x9c + i * 4)) == 19200000) {
+                lqWrite(se, GENI_CLK_SEL, i);
+                if (selectedLevel) *selectedLevel = i;
+                if (usedDfs) *usedDfs = true;
+                return true;
+            }
+        }
+    }
+    // ABL may leave QUP1 SE5 DFS disabled; configure RCG directly to 19.2 MHz XO bypass.
+    lqWrite(rcg, 4, 0);
+    lqWrite(rcg, 0, lqRead(rcg, 0) | 1u);
+    unsigned tries = 0;
+    while (lqRead(rcg, 0) & 1u) {
+        if (++tries > 2000) return false;
+        lqDelayUs(1);
+    }
+    lqWrite(se, GENI_CLK_SEL, 0);
+    if (selectedLevel) *selectedLevel = 0;
+    if (usedDfs) *usedDfs = false;
+    return true;
+}
+bool runBusRecovery(bool busClear) {
+    const int rc = busClear ? geni_i2c_start_bus_clear(&kb->bus) : geni_i2c_start_stop_on_bus(&kb->bus);
+    if (rc != 0) return false;
+    for (unsigned phase = 0; phase < 3; ++phase) {
+        for (unsigned us = 0; us < 20000; us += 10) {
+            const int result = geni_i2c_poll(&kb->bus);
+            if (result != GeniPending) {
+                if (busClear) ++kb->busClears;
+                return result == GeniDone;
+            }
+            lqDelayUs(10);
+        }
+        if (geni_i2c_timeout(&kb->bus) == GeniFailed) break;
+    }
+    return false;
+}
+void resetBridge() {
+    ++kb->resets;
+    kb->reset.output(false);
+    lqSleep(kResetAssertMs);
+    kb->reset.output(true);
+    kb->wake.output(true);
+    lqSleep(kResetReadyMs);
+    const uint32_t ios = lqRead(kb->se.va, GENI_SE_IOS);
+    if ((ios & GENI_IOS_BUS_IDLE) != GENI_IOS_BUS_IDLE) {
+        (void)runBusRecovery(true);
+    }
+    printf("LQ103 KEYBOARD RESET n=%u ios=%x->%x irq=%u\n",
+        kb->resets, ios, lqRead(kb->se.va, GENI_SE_IOS), kb->irq.level());
 }
 bool enableBridgeRails() {
     LqRegion db, rsc;
@@ -151,14 +213,14 @@ bool setup() {
         !kb->scl.setup(49, 3u)) return false;
     // Fastboot resets can leave the bridge powered. Hold reset/pogo low,
     // enable the PM8350C LDO12 (1.8 V) and LDO13 (3.304 V) rails via RPMh,
-    // then run the Linux power-on sequence.
+    // then run the Linux power-on sequence (sm8475-xiaomi-liuqin.dts + hid-nanosic.c).
     kb->reset.output(false); kb->wake.output(false); kb->power.output(false);
     printf("LQ103 KEYBOARD BUS pre sda=%u scl=%u\n",kb->sda.level(),kb->scl.level());
     (void)enableBridgeRails();
     lqSleep(20);
     printf("LQ103 KEYBOARD BUS off sda=%u scl=%u\n",kb->sda.level(),kb->scl.level());
     kb->power.output(true);
-    lqSleep(2); kb->reset.output(true); kb->wake.output(true); lqSleep(500);
+    lqSleep(5); kb->reset.output(true); kb->wake.output(true); lqSleep(kResetReadyMs);
     printf("LQ103 KEYBOARD BUS on sda=%u scl=%u irq=%u\n",kb->sda.level(),kb->scl.level(),kb->irq.level());
     lqWrite(kb->sda.va,0,(lqRead(kb->sda.va,0)&~(15u<<2))|(1u<<2));
     lqWrite(kb->scl.va,0,(lqRead(kb->scl.va,0)&~(15u<<2))|(1u<<2));
@@ -166,26 +228,20 @@ bool setup() {
         lqRead(kb->sda.va,0),lqRead(kb->sda.va,4),lqRead(kb->scl.va,0),lqRead(kb->scl.va,4),
         lqRead(kb->reset.va,0),lqRead(kb->wake.va,0),lqRead(kb->power.va,0),lqRead(kb->irq.va,0));
     if (!kb->se.map(0xa94000, 0x4000)) return false;
-    // Match Linux geni_se_io_init: the boot loader need not leave the
-    // sequencer clocks and serial outputs enabled for this unused engine.
-    lqWrite(kb->se.va, 0x28, lqRead(kb->se.va, 0x28) | 0x7f);
-    lqWrite(kb->se.va, 0xe30, lqRead(kb->se.va, 0xe30) | 0xf);
-    lqWrite(kb->se.va, 0x24, 0x7f);
-    lqWrite(kb->se.va, 0x20, 1);
-    lqWrite(kb->se.va, 0xe18, 0); // FIFO completion, not GSI events.
-    // Select the existing 19.2 MHz DFS level rather than assuming a level index.
-    unsigned level = 8;
-    for (unsigned i = 0; i < 8; ++i) {
-        uintptr_t rcg = kb->gcc.va + 0x28618;
-        if (lqClockHz(lqRead(rcg, 0x1c+i*4), lqRead(rcg, 0x5c+i*4), lqRead(rcg, 0x9c+i*4)) == 19200000) {level=i; break;}
-    }
-    if (level == 8) return false;
-    lqWrite(kb->se.va, 0x7c, level);
-    lqWrite(kb->se.va, GENI_CLK_CFG, (7u<<4)|1u);
-    lqWrite(kb->se.va, GENI_SCL_COUNTERS, (10u<<20)|(12u<<10)|26u); // 100 kHz, Linux board default
     GeniIo io = {readBus, writeBus, reinterpret_cast<void *>(kb->se.va)};
+    // Full Linux geni_se_init sequence (irq_clear -> io_init -> FIFO mode).
+    geni_i2c_se_init(&io);
+    unsigned level = 0;
+    bool usedDfs = false;
+    if (!configureI2c13Clock(kb->gcc.va, kb->se.va, &level, &usedDfs)) {
+        printf("LQ103 KEYBOARD clock config failed cmd=%x cfg=%x dfs=%x\n",
+            lqRead(rcg, 0), lqRead(rcg, 4), lqRead(rcg, 0x14));
+        return false;
+    }
+    lqWrite(kb->se.va, GENI_CLK_CFG, (7u<<4)|1u);
+    lqWrite(kb->se.va, GENI_SCL_COUNTERS, (10u<<20)|(12u<<10)|26u); // 100 kHz @ 19.2 MHz
     uint32_t config = 0;
-    if (geni_i2c_prepare(&kb->bus, &io, 0x4c, &config)) {
+    if (geni_i2c_prepare(&kb->bus, &io, WN8030_ADDRESS, &config)) {
         printf("LQ103 KEYBOARD engine rejected cfg=0x%x if=0x%x\n", config, lqRead(kb->se.va, GENI_IF_DISABLE));
         return false;
     }
@@ -194,94 +250,117 @@ bool setup() {
     lqWrite(kb->se.va, GENI_SE_IRQ_EN, GENI_SE_M_IRQ_EN);
     lqWrite(kb->se.va, GENI_RX_WATERMARK, kb->bus.rx_fifo_words - 1);
     lqWrite(kb->se.va, GENI_RX_RFR_WATERMARK, kb->bus.rx_fifo_words);
-    printf("LQ103 KEYBOARD ENGINE cgc=%x out=%x force=%x clk=%x dfs=%x if=%x irq=%x/%x fifo=%u/%u\n",
-        lqRead(kb->se.va,0x28),lqRead(kb->se.va,0x24),lqRead(kb->se.va,0x20),
-        lqRead(kb->se.va,GENI_CLK_CFG),lqRead(kb->se.va,0x7c),lqRead(kb->se.va,GENI_IF_DISABLE),
+    const uint32_t iosBefore = lqRead(kb->se.va, GENI_SE_IOS);
+    if ((iosBefore & GENI_IOS_BUS_IDLE) != GENI_IOS_BUS_IDLE) {
+        const bool cleared = runBusRecovery(true);
+        printf("LQ103 KEYBOARD BUS_CLEAR ok=%u ios=%x->%x\n",
+            cleared, iosBefore, lqRead(kb->se.va, GENI_SE_IOS));
+    }
+    printf("LQ103 KEYBOARD ENGINE cgc=%x out=%x force=%x clk=%x sel=%u(dfs=%u) ios=%x if=%x irq=%x/%x fifo=%u/%u\n",
+        lqRead(kb->se.va,GENI_CGC_CTRL),lqRead(kb->se.va,GENI_OUTPUT_CTRL),lqRead(kb->se.va,GENI_FORCE_DEFAULT),
+        lqRead(kb->se.va,GENI_CLK_CFG),level,usedDfs,lqRead(kb->se.va,GENI_SE_IOS),lqRead(kb->se.va,GENI_IF_DISABLE),
         lqRead(kb->se.va,GENI_SE_IRQ_EN),lqRead(kb->se.va,GENI_M_IRQ_EN),
         kb->bus.tx_fifo_words,kb->bus.rx_fifo_words);
     if (!armcpu_spi_share || armcpu_spi_share(32+208, irq, nullptr)) return false;
     kb->irq.rising();
     return true;
 }
-bool readFrame(uint8_t *frame) {
+bool readFrameOnce(uint8_t *frame) {
     ++kb->reads;
-    const uint8_t reg = 0x4c;
-    if (geni_i2c_start_read_buffer(&kb->bus, &reg, 1, frame, 68)) return false;
+    const uint8_t reg = WN8030_REG_READ;
+    if (geni_i2c_start_read_buffer(&kb->bus, &reg, 1, frame, WN8030_FRAME_BYTES)) return false;
     for (unsigned phase = 0; phase < 4; ++phase) {
         for (unsigned us = 0; us < 30000; us += 10) {
             int result = geni_i2c_poll(&kb->bus);
             if (result != GeniPending) return result == GeniDone;
             lqDelayUs(10);
         }
-        if(kb->reads<=2)printf("LQ103 KEYBOARD TIMEOUT phase=%u sw=%u status=%x m=%x cmd=%x io=%x tx=%x rx=%x clk=%x cgc=%x\n",
-            phase,kb->bus.phase,lqRead(kb->se.va,0x40),lqRead(kb->se.va,GENI_M_IRQ_STATUS),
-            lqRead(kb->se.va,GENI_M_CMD0),lqRead(kb->se.va,0x908),
-            lqRead(kb->se.va,GENI_TX_FIFO_STATUS),lqRead(kb->se.va,GENI_RX_FIFO_STATUS),
-            lqRead(kb->se.va,GENI_CLK_CFG),lqRead(kb->se.va,0x28));
+        if (kb->reads <= 4) {
+            printf("LQ103 KEYBOARD TIMEOUT phase=%u sw=%u status=%x m=%x cmd=%x io=%x tx=%x rx=%x clk=%x cgc=%x\n",
+                phase, kb->bus.phase, lqRead(kb->se.va, GENI_SE_STATUS), lqRead(kb->se.va, GENI_M_IRQ_STATUS),
+                lqRead(kb->se.va, GENI_M_CMD0), lqRead(kb->se.va, GENI_SE_IOS),
+                lqRead(kb->se.va, GENI_TX_FIFO_STATUS), lqRead(kb->se.va, GENI_RX_FIFO_STATUS),
+                lqRead(kb->se.va, GENI_CLK_CFG), lqRead(kb->se.va, GENI_CGC_CTRL));
+        }
         if (geni_i2c_timeout(&kb->bus) == GeniFailed) break;
     }
     return false;
 }
-void parse(const uint8_t *frame) {
-    if(kb->reads<=8)printf("LQ103 KEYBOARD RAW n=%u %02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x\n",
-        kb->reads,frame[0],frame[1],frame[2],frame[3],frame[4],frame[5],frame[6],frame[7],
-        frame[8],frame[9],frame[10],frame[11],frame[12],frame[13],frame[14],frame[15]);
-    if (frame[0] != 0x57 || (frame[2]!=0x39 && frame[2]!=0x4a && frame[2]!=0x5b && frame[2]!=0x6c)) return;
-    ++kb->frames;
-    for (unsigned at = 3; at < 68 && frame[at];) {
-        unsigned wire = 0, report = 0;
-        switch (frame[at]) {
-        case 2: wire=report=8; break;
-        case 5: wire=report=9; break;
-        case 6: wire=5; report=3; break;
-        case 0x19: wire=report=21; break;
-        case 0x22: wire=16; break;
-        case 0x23: wire=32; break;
-        default: return;
-        }
-        if (wire > 68-at) return;
-        if (report) {
-            if(frame[at]==5)++kb->keys;
-            if (frame[at] == 6 && at + 2 < 68) {
-                const uint16_t usage = uint16_t(frame[at + 1]) | (uint16_t(frame[at + 2]) << 8);
-                if (usage == 0x006fu) liuqin_backlight_step(+160);
-                else if (usage == 0x0070u) liuqin_backlight_step(-160);
-            }
-            uint8_t translated[21];
-            const uint8_t *bytes = frame+at;
-            if (frame[at] == 0x19) {wn8030_touchpad_report(bytes, translated); bytes=translated;}
-            if (frame[at] == 2) {
-                memcpy(translated,bytes,8);translated[0]=WN8030_POINTER_ID;translated[1]&=3;
-                int wheel=int16_t(uint16_t(bytes[6])|(uint16_t(bytes[7])<<8));
-                translated[6]=uint8_t(int8_t(wheel>127?127:wheel< -127?-127:wheel));
-                translated[7]=0;bytes=translated;
-            }
-            sheng_keyboard_cover_input(hid, bytes, report); ++kb->reports;
-        }
-        at += wire;
+bool readFrame(uint8_t *frame) {
+    kb->wake.output(true);
+    if (readFrameOnce(frame)) return true;
+    // Release a wedged bus if SDA/SCL were left low, then wait the documented
+    // 25 ms bridge I2C wake latency (hid-nanosic.c NANOSIC_I2C_RETRY_US) and retry once.
+    const uint32_t ios = lqRead(kb->se.va, GENI_SE_IOS);
+    if ((ios & GENI_IOS_BUS_IDLE) != GENI_IOS_BUS_IDLE) {
+        (void)runBusRecovery(true);
+    } else if (kb->bus.error == GeniErrTimeout) {
+        (void)runBusRecovery(false);
     }
+    lqSleep(kWakeRetryMs);
+    return readFrameOnce(frame);
+}
+void onReport(void *, uint8_t id, const uint8_t *bytes, uint32_t reportLen) {
+    if (id == WN8030_KEYBOARD_ID) ++kb->keys;
+    if (id == WN8030_CONSUMER_ID && reportLen >= 3) {
+        const uint16_t usage = uint16_t(bytes[1]) | (uint16_t(bytes[2]) << 8);
+        if (usage == 0x006fu) liuqin_backlight_step(+160);
+        else if (usage == 0x0070u) liuqin_backlight_step(-160);
+    }
+    uint8_t translated[WN8030_TOUCHPAD_REPORT];
+    const uint8_t *out = bytes;
+    if (id == WN8030_TOUCHPAD_ID) {
+        wn8030_touchpad_report(bytes, translated);
+        out = translated;
+    } else if (id == WN8030_MOUSE_ID) {
+        wn8030_mouse_to_pointer(bytes, translated);
+        out = translated;
+    }
+    sheng_keyboard_cover_input(hid, out, reportLen);
+    ++kb->reports;
+}
+void parse(const uint8_t *frame) {
+    if (kb->reads <= 8) {
+        printf("LQ103 KEYBOARD RAW n=%u %02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x\n",
+            kb->reads, frame[0], frame[1], frame[2], frame[3], frame[4], frame[5], frame[6], frame[7],
+            frame[8], frame[9], frame[10], frame[11], frame[12], frame[13], frame[14], frame[15]);
+    }
+    const int parsed = wn8030_parse_stream(frame, onReport, nullptr);
+    if (parsed > 0) ++kb->frames;
 }
 void worker(void *, wait_result_t) {
     if (!setup()) {printf("LQ103 KEYBOARD setup failed\n"); thread_terminate(current_thread()); return;}
     printf("LQ103 KEYBOARD ready i2c=0xa94000 irq=50 rate=100000\n");
-    // The bridge may have queued its first frame before the GPIO IRQ was armed.
-    __atomic_fetch_add(&kb->pending,1,__ATOMIC_RELEASE);
-    unsigned ticks=0;
+    // Match Linux hid-nanosic.c: do not perform a speculative I2C read at probe
+    // time because bridge boot-to-app latency is variable. Attach on GPIO50 IRQ.
+    unsigned ticks = 0;
     for (;;) {
         uint64_t deadline; clock_interval_to_deadline(100, NSEC_PER_MSEC, &deadline);
         assert_wait_deadline((event_t)&kb->pending, THREAD_UNINT, deadline);
         if (!__atomic_load_n(&kb->pending, __ATOMIC_ACQUIRE)) thread_block(THREAD_CONTINUE_NULL);
         else clear_wait(current_thread(), THREAD_AWAKENED);
         unsigned n = __atomic_exchange_n(&kb->pending, 0, __ATOMIC_ACQ_REL);
-        if (n > 32) n=32;
+        if (n > 32) n = 32;
         while (n--) {
-            uint8_t frame[68] = {};
-            if (readFrame(frame)) parse(frame); else ++kb->errors;
+            uint8_t frame[WN8030_FRAME_BYTES] = {};
+            if (readFrame(frame)) {
+                kb->consecutiveErrors = 0;
+                parse(frame);
+            } else {
+                ++kb->errors;
+                if (++kb->consecutiveErrors >= 3 && kb->resets < kMaxResetRecoveries) {
+                    kb->consecutiveErrors = 0;
+                    resetBridge();
+                }
+            }
         }
-        if(++ticks%50==0)printf("LQ103 KEYBOARD STAT irq=%u reads=%u frames=%u reports=%u keys=%u errors=%u bus=%u/%x pins=%u%u%u%u%u cfg=%x vote=%x\n",
-            kb->irqs,kb->reads,kb->frames,kb->reports,kb->keys,kb->errors,kb->bus.error,kb->bus.error_status,
-            kb->irq.level(),kb->status.level(),kb->reset.level(),kb->wake.level(),kb->power.level(),
-            lqRead(kb->irq.va,8),lqRead(kb->gcc.va,0x62008));
+        if (++ticks % 50 == 0) {
+            printf("LQ103 KEYBOARD STAT irq=%u reads=%u frames=%u reports=%u keys=%u errors=%u resets=%u clears=%u bus=%u/%x ios=%x pins=%u%u%u%u%u cfg=%x vote=%x\n",
+                kb->irqs, kb->reads, kb->frames, kb->reports, kb->keys, kb->errors, kb->resets, kb->busClears,
+                kb->bus.error, kb->bus.error_status, lqRead(kb->se.va, GENI_SE_IOS),
+                kb->irq.level(), kb->status.level(), kb->reset.level(), kb->wake.level(), kb->power.level(),
+                lqRead(kb->irq.va, 8), lqRead(kb->gcc.va, 0x62008));
+        }
     }
 }
 }

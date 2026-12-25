@@ -8,13 +8,15 @@
   - [x] 建立 `pins/*.lock.toml`、`boards/liuqin/`（默认 12+512 GB，兼容 8 GB）、HyperOS 3 `liuqinPkg` UEFI 叠加包
   - [x] 99 个 `xnu-12377.121.6` 补丁实测干净应用
   - [x] 搭建离线主机门禁（`tools/check-repo.py`）与 GitHub Actions 云端 CI（`pr-check`、`build-image`、`build-uefi`、`build-kernel`）
-  - [ ] 发布首个 GHCR 构建镜像并在云端跑通 UEFI FD + XNU 独立内核 + 驱动归档全自动编译
+  - [x] 发布首个 GHCR 构建镜像（`ghcr.io/wuhaoze233/liuqin-macos-build:25ec504ce4c80436`）并跑通 12 GB / 8 GB Mu-Silicium UEFI FD 云端全自动编译
+  - [ ] 在 GHCR 镜像内接入 XNU 独立内核 + `liuqin` 驱动归档全自动云端编译
   - [ ] 待平板解锁 BL 后完成首次纯内存 `fastboot boot` 基线复现
-- **Phase 1（核心联网与交互可用）**：
-  - 原生 macOS `IO80211Controller` / `airportd` Wi-Fi + `ath11k` 64 帧 RX BA / REO 全速修复
-  - 蓝牙配对与重启持久化（键鼠、耳机）
-  - 修复磁吸键盘盖 WN8030 I2C13 超时 + 原生触控板三/四指手势
-  - NT36532 华星/天马双面板自动识别 + 原生多点触控 + 自动屏幕软键盘（OSK）+ 小米灵感触控笔 2
+- **Phase 1（核心联网与交互可用 — 进行中）**：
+  - [x] **磁吸键盘盖 WN8030（I2C13）驱动根因修复 + C11 ASAN/UBSAN 测试**：补齐 Linux `geni_se_init` 完整初始化、DFS 关闭回退 19.2 MHz XO、`I2C_BUS_CLEAR`/`I2C_STOP_ON_BUS` 总线释放、25 ms 唤醒重试与 100 ms/500 ms 复位恢复，以及 68 字节多报告流解析器（待解锁后上机实测）
+  - [x] **NT36532 华星/天马双面板支持 + C++17 ASAN/UBSAN 测试**：`touch-fw=0|1` 双固件选择、弱符号回退与 10 点横屏坐标解码（待解锁后上机实测；下一步补全原生多点触控与小米灵感触控笔 2）
+  - [ ] 原生 macOS `IO80211Controller` / `airportd` Wi-Fi + `ath11k` 64 帧 RX BA / REO 全速修复
+  - [ ] 蓝牙配对与重启持久化（键鼠、耳机）
+  - [ ] 磁吸键盘盖原生触控板三/四指手势 + 自动屏幕软键盘（OSK）+ 小米灵感触控笔 2
 - **Phase 2（音频、电源、温控与深度休眠）**：
   - 4× CS35L41 扬声器（出厂校准 + 0 dB 安全增益）+ WCD9380 麦克风（ADSP AudioReach + 19.2 MHz RT 缓冲修复）
   - ADSP PAS1 (`0x9fd00000`) + PMIC GLINK 电池/充电/低电量模式 + SM8475 CPU DVFS/温控 + 开机首分钟 CPU 负载治理
