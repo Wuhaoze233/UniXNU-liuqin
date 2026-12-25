@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser('uefi', help='Stage or build Mu-Silicium UEFI FD for liuqin (12 GB or 8 GB)')
     p.add_argument('--ram-gb', choices=('12', '8'), default='12')
-    p.add_argument('--target', choices=('RELEASE', 'DEBUG'), default='RELEASE')
+    p.add_argument('--target', choices=('DEBUG', 'RELEASE'), default='DEBUG')
     p.add_argument('--work-dir', type=Path, default=Path('/tmp/liuqin-uefi-work'))
     p.add_argument('--out-dir', type=Path, default=ROOT / 'out/uefi')
     p.add_argument('--stage-only', action='store_true')

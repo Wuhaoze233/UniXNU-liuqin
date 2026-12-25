@@ -12,9 +12,9 @@ on:
         options: ["12", "8", "all"]
       target:
         description: "EDK II build target"
-        default: "RELEASE"
+        default: "DEBUG"
         type: choice
-        options: ["RELEASE", "DEBUG"]
+        options: ["DEBUG", "RELEASE"]
   push:
     branches: [main, dev]
     paths:
@@ -25,6 +25,7 @@ on:
       - pins/firmware.lock.toml
       - tools/build-support/uefi.py
       - tools/build-support/memory_map.py
+      - .github/workflows/build-uefi.yml
 
 permissions:
   contents: read
@@ -48,16 +49,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             acpica-tools build-essential clang-18 device-tree-compiler \
-            gcc-13 g++-13 gcc-aarch64-linux-gnu lld-18 llvm-18 \
-            nasm python3 python3-pip uuid-dev
-          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
-          sudo ln -sf /usr/bin/lld-18 /usr/local/bin/lld
-          sudo ln -sf /usr/bin/lld-link-18 /usr/local/bin/lld-link
-          sudo ln -sf /usr/bin/llvm-ar-18 /usr/local/bin/llvm-ar
+            lld-18 llvm-18 nasm python3 uuid-dev
       - name: Build liuqin DTB and Mu-Silicium UEFI FD
         if: github.event_name != 'workflow_dispatch' || inputs.ram_gb == 'all' || inputs.ram_gb == matrix.ram_gb
         env:
-          TARGET: ${{ inputs.target || 'RELEASE' }}
+          TARGET: ${{ inputs.target || 'DEBUG' }}
         run: |
           ./tools/build dtb --output out/uefi/liuqin.dtb
           ./tools/build uefi --ram-gb "${{ matrix.ram_gb }}" --target "$TARGET" --out-dir out/uefi
