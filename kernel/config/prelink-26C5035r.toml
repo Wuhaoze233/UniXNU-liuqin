@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# macOS 27.3 (26C5035r) prelink closure roots, early security init, and standalone layout caps for liuqin.
+
+[prelink]
+build = "26C5035r"
+kernelcache_sha256 = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+early_security_init = "com.apple.driver.AppleMobileFileIntegrity=0xfffffe0009840dd4"
+
+roots = [
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
+  "com.apple.AppleFSCompression.AppleFSCompressionTypeDataless",
+  "com.apple.driver.AppleARMPlatform",
+  "com.apple.driver.AppleARMWatchdogTimer",
+  "com.apple.driver.AppleAudioClockLibs",
+  "com.apple.driver.AppleEffaceableStorage",
+  "com.apple.driver.AppleIISController",
+  "com.apple.driver.AppleM2ScalerCSCDriver",
+  "com.apple.driver.AppleMobileFileIntegrity",
+  "com.apple.driver.ApplePMGR",
+  "com.apple.driver.IODARTFamily",
+  "com.apple.filesystems.apfs",
+  "com.apple.filesystems.hfs.kext",
+  "com.apple.iokit.CoreAnalyticsFamily",
+  "com.apple.iokit.IOAVFamily",
+  "com.apple.iokit.IOAudio2Family",
+  "com.apple.iokit.IOCECFamily",
+  "com.apple.iokit.IOCryptoAcceleratorFamily",
+  "com.apple.iokit.IOGPUFamily",
+  "com.apple.iokit.IOHDCPFamily",
+  "com.apple.iokit.IOMobileGraphicsFamily",
+  "com.apple.iokit.IOReportFamily",
+  "com.apple.iokit.IOSlowAdaptiveClockingFamily",
+  "com.apple.iokit.IOStorageFamily",
+  "com.apple.iokit.IOSurface",
+  "com.apple.kec.Libm",
+  "com.apple.kec.corecrypto",
+  "com.apple.kext.AppleMatch",
+  "com.apple.kext.CoreTrust",
+  "com.apple.security.AppleImage4",
+  "com.apple.security.Image4",
+  "com.apple.security.sandbox",
+  "com.apple.security.quarantine",
+  "com.apple.AppleSystemPolicy",
+  "com.apple.iokit.IOHIDFamily",
+  "com.apple.iokit.IOTimeSyncFamily",
+  "com.apple.plugin.IOgPTPPlugin",
+  "com.apple.driver.AppleDiskImages2",
+  "com.apple.driver.DiskImages",
+  "com.apple.driver.DiskImages.FileBackingStore",
+  "com.apple.driver.DiskImages.KernelBacked",
+  "com.apple.driver.DiskImages.RAMBackingStore",
+  "com.apple.driver.DiskImages.ReadWriteDiskImage",
+  "com.apple.driver.DiskImages.UDIFDiskImage",
+  "com.apple.driver.AppleMultitouchDriver",
+  "com.apple.iokit.IONetworkingFamily",
+  "com.apple.iokit.IOUSBDeviceFamily",
+  "com.apple.driver.AppleUSBXDCI",
+  "com.apple.driver.AppleUSBDeviceMux",
+  "com.apple.iokit.IOUSBHostFamily",
+  "com.apple.driver.usb.AppleUSBXHCI",
+  "com.apple.driver.usb.AppleUSBHub",
+  "com.apple.driver.usb.AppleUSBHostCompositeDevice",
+  "com.apple.driver.usb.IOUSBHostHIDDevice",
+  "com.apple.iokit.IOUSBMassStorageDriver",
+  "com.apple.iokit.IOSCSIArchitectureModelFamily",
+  "com.apple.iokit.IOSCSIBlockCommandsDevice",
+  "com.apple.iokit.IOBluetoothFamily",
+  "com.apple.iokit.IO80211Family",
+  "com.apple.iokit.EndpointSecurity",
+  "com.apple.driver.AppleHIDKeyboard",
+  "com.apple.driver.AppleTopCaseHIDEventDriver",
+  "com.apple.driver.AppleInputDeviceSupport",
+  "com.apple.iokit.IOGraphicsFamily",
+  "com.apple.driver.driverkit.serial",
+  "com.apple.UVCService",
+  "com.apple.driver.AppleFDEKeyStore",
+  "!com.apple.driver.AppleOnboardSerial",
+  "!com.apple.driver.AppleSMC",
+]
+
+[layout_gates]
+# Standalone Mach-O bounds verified on liuqin macOS 27.3 desktop builds:
+# __TEXT=0x1d0000 <= 0x1d8000, __DATA=0x280000 <= 0x284000.
+text_vmsize_cap = 0x1D8000
+data_vmsize_cap = 0x284000
+min_text_const_vma = 0xFFFFFFF007004000

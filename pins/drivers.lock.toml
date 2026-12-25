@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Pinned upstream driver, kit, and Linux hardware-reference repositories.
+# Phase 0 pins the exact revisions verified with the migrated liuqin drivers;
+# Phase 1-3 upgrades individual subsystems (e.g. TurnipMetal, IO80211Controller, AudioReach).
+
+[drivers.ArmCpu]
+url = "https://github.com/UniXNU/ArmCpu.git"
+commit = "16040839b17e55e01ab1ec0c2b0f73f431fd472b"
+patch = "drivers/common/patches/ArmCpu.patch"
+
+[drivers.ArmDTPlatform]
+url = "https://github.com/UniXNU/ArmDTPlatform.git"
+commit = "e8bd8d5de395c6cbc00d762c1bef57dbd15a448d"
+
+[drivers.DarwinBoot]
+url = "https://github.com/UniXNU/DarwinBoot.git"
+commit = "8544957e04bdc43e2aac9243764ac16979f15c42"
+
+[drivers.SoftwareAES]
+url = "https://github.com/UniXNU/SoftwareAES.git"
+commit = "6354bd731633e236f6b663c616b5e64af96c0657"
+
+[drivers.Adreno740]
+url = "https://github.com/UniXNU/Adreno740.git"
+commit = "08a32b56e1b9e9d0e9d2ee0644d1c5825e8215fe"
+
+[drivers.AdrenoMetal]
+url = "https://github.com/UniXNU/AdrenoMetal.git"
+commit = "c68f9a1db77961e0f7e18e48f95aeb95ac649650"
+patch = "drivers/common/patches/AdrenoMetal.patch"
+
+[drivers.GopFramebuffer]
+url = "https://github.com/UniXNU/GopFramebuffer.git"
+commit = "d711e8c9de58825c9a758907cb15c409a804a537"
+
+[drivers.QcomGeniSpi]
+url = "https://github.com/UniXNU/QcomGeniSpi.git"
+commit = "eac47baefe6a5d2368a70351e6ad1b6361bedbe2"
+
+[drivers.AppleKeyStoreState]
+url = "https://github.com/UniXNU/AppleKeyStoreState.git"
+commit = "6ff4f11d8fdf853351f8d98e1bbe1373fb8da2e6"
+
+[drivers.RamBlock]
+url = "https://github.com/UniXNU/RamBlock.git"
+commit = "60a54ce8f86161db958fd8e6edf577081b3c9ae7"
+
+[drivers.ShengNovatekTouch]
+url = "https://github.com/UniXNU/ShengNovatekTouch.git"
+commit = "4d6133c374c4980a1fa82879ad25b5ef2ae47896"
+
+[drivers.ShengUfs]
+url = "https://github.com/UniXNU/ShengUfs.git"
+commit = "d9cdb02ce0f9a601224612cbbc791dc71c101801"
+
+[drivers.QcaBluetooth]
+url = "https://github.com/UniXNU/QcaBluetooth.git"
+commit = "2e10ce0cb3282d24ba511dc3ac11b9d108ec2073"
+
+[drivers.Ath12kWifi]
+url = "https://github.com/UniXNU/Ath12kWifi.git"
+commit = "aa9a1b024ffb5ca782fda6a4f43c23e32f5383af"
+
+[kits.AdrenoFirmware]
+url = "https://github.com/UniXNU/AdrenoFirmware.git"
+commit = "20ad3d7aca14bd46aecab6335c780f5413fa054b"
+
+[kits.AdrenoPM4]
+url = "https://github.com/UniXNU/AdrenoPM4.git"
+commit = "282606b528b2595bc4274ea7490b62b323f35a5f"
+
+[kits.AirNir]
+url = "https://github.com/UniXNU/AirNir.git"
+commit = "b356371a74cd158c2902f4886f373ebb0f833a36"
+
+[kits.ArmSmmu4K]
+url = "https://github.com/UniXNU/ArmSmmu4K.git"
+commit = "83969cd874503e65997ff7639f7dcf3d0a92cd17"
+
+[kits.XnuPrelink]
+url = "https://github.com/UniXNU/XnuPrelink.git"
+commit = "8f4f3866545727e2dc3d2c8cb60f8a87a9539c12"
+patch = "drivers/common/patches/XnuPrelink.patch"
+
+[kits.VerifiedRoot]
+url = "https://github.com/UniXNU/VerifiedRoot.git"
+commit = "974f043d0c71ba2e60331483a41c6c6d35274ee3"
+
+[reference.linux_liuqin]
+url = "https://github.com/yzddmr6/linux-sm8450-liuqin.git"
+commit = "ed0dad5d20d01abae222372e5c9981069311f22f"

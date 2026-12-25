@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
+# 云端编译与本地协同指南
+
+本项目面向“**云端完成重编译与门禁校验，本地 Linux/Windows 电脑负责刷机与日志采集**”的协同模式设计。
+
+## 1. GitHub Actions 云端工作流
+
+| 工作流 | 文件 | 功能与产物 |
+| --- | --- | --- |
+| **离线门禁** | `.github/workflows/pr-check.yml` | 每次 Push/PR 自动运行全部主机测试、锁文件/硬编码路径检查、DTS 编译、内存表校验与 99 个 XNU 补丁实测应用 |
+| **构建容器** | `.github/workflows/build-image.yml` | 当 `tools/build-support/Dockerfile` 变更时自动构建并推送 `ghcr.io/wuhaoze233/liuqin-macos-build:<sha16>` |
+| **UEFI 云编译** | `.github/workflows/build-uefi.yml` | 编译 12 GB 与 8 GB 两个 SKU 的 `SILICIUM_UEFI.fd` 及 `liuqin.dtb`，附带 `SHA256SUMS.txt` |
+| **内核与驱动校验** | `.github/workflows/build-kernel.yml` | 校验 XNU 12377.121.6 补丁栈以及 `ArmCpu`/`AdrenoMetal`/`XnuPrelink` 上游驱动补丁 |
+
+> 在 GitHub 仓库的 **Actions** 页面可随时通过 `workflow_dispatch` 手动触发 `build-image` 或 `build-uefi`（选择 `ram_gb = 12`）。
+
+## 2. 本地常用命令（Linux / WSL / Windows Python 3.12+）
+
+```sh
+# 1. 检查主机工具
+./tools/build preflight
+
+# 2. 重新生成或校验 12 GB / 8 GB UEFI 内存表
+./tools/build memory-map --ram-gb 12 --check
+
+# 3. 编译设备树
+./tools/build dtb --output out/dtb/liuqin.dtb
+
+# 4. 运行全部离线门禁（含存储 C 单元测试与 ASAN/UBSAN）
+./tools/build test
+
+# 5. 连网校验 XNU 12377.121.6 全部 99 个补丁
+./tools/build test --verify-xnu
+```

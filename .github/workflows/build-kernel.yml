@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Cloud verification of pinned XNU 12377.121.6 patch application and kernel staging.
+name: build-kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, dev]
+    paths:
+      - kernel/**
+      - drivers/**
+      - pins/kernel.lock.toml
+      - pins/drivers.lock.toml
+      - tools/build-support/kernel.py
+
+permissions:
+  contents: read
+
+jobs:
+  verify-xnu-tree:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install patch and host test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang device-tree-compiler libssl-dev mtools patch
+      - name: Verify all 99 XNU 12377.121.6 patches apply cleanly
+        run: ./tools/build verify-patches --verbose
+      - name: Verify all driver patches apply cleanly against pinned upstream repos
+        run: |
+          python3 - <<'PY'
+          import pathlib, subprocess, tempfile, tomllib
+          lock = tomllib.loads(pathlib.Path('pins/drivers.lock.toml').read_text())
+          with tempfile.TemporaryDirectory() as tmp:
+              for group in ('drivers', 'kits'):
+                  for name, entry in lock.get(group, {}).items():
+                      patch_rel = entry.get('patch')
+                      if not patch_rel:
+                          continue
+                      d = pathlib.Path(tmp) / name
+                      subprocess.run(['git', 'init', '-q', str(d)], check=True)
+                      subprocess.run(['git', '-C', str(d), 'remote', 'add', 'origin', entry['url']], check=True)
+                      subprocess.run(['git', '-C', str(d), 'fetch', '--depth', '1', 'origin', entry['commit']], check=True)
+                      subprocess.run(['git', '-C', str(d), 'checkout', '-q', 'FETCH_HEAD'], check=True)
+                      subprocess.run(['git', '-C', str(d), 'apply', '--check', str(pathlib.Path(patch_rel).resolve())], check=True)
+                      print(f'PASS: {name} @ {entry["commit"][:12]} <- {patch_rel}')
+          PY

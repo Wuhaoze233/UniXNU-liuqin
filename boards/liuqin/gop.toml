@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Display geometry and sRGB LCD overrides for Xiaomi Pad 6 Pro (liuqin).
+
+[arm-io.gop-display.string]
+compatible = "paravirtualizedgraphics,gpu"
+framebuffer-format = "x8r8g8b8"
+
+[arm-io.gop-display.u32]
+native-gop-display = 1
+panel-width = 1800
+panel-height = 2880
+framebuffer-width = 2880
+framebuffer-height = 1800
+framebuffer-stride = 11520
+panel-dpi = 309
+default-refresh-hz = 120
+
+[arm-io.gop-display.u64]
+framebuffer-base = 0xB8000000
+framebuffer-size = 0x02B00000
+
+[product.string]
+# Declare sRGB 8-bit IPS LCD panel so QuartzCore selects uncompressed BGRA.
+artwork-display-gamut = "sRGB"
+ideal-screen-colorspace = "sRGB"
+
+[product.u32]
+oled-display = 0

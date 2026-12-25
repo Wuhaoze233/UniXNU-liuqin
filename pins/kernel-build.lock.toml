@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Build container and cross-toolchain lockfile for cloud (GitHub Actions / Docker) builds.
+# The container tag suffix MUST match the first 16 hex chars of SHA-256(tools/build-support/Dockerfile).
+
+[container]
+image = "liuqin-macos-build:25ec504ce4c80436"
+registry = "ghcr.io/wuhaoze233/liuqin-macos-build"
+dockerfile = "tools/build-support/Dockerfile"
+dockerfile_sha256 = "25ec504ce4c804363f0bc7bda32992e4c05d2e0e6c07b043a2364dc566f6ea95"
+
+[desktop_collection]
+build = "26C5035r"
+member = "kernelcache.release.mac17j"
+decompressed_sha256 = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Mu-Silicium boot shim and Android v4 boot image configuration for Xiaomi Pad 6 Pro (liuqin).
+
+[boot_shim]
+requires_kernel_header = true
+
+# Verified against SM8475 (liuqin) HyperOS 3 uefiplat.cfg:
+#   0xA7000000 + 0x00100000  FD Reserved (ramoops start)
+#   0xA7100000 + 0x00300000  UEFI FD
+#   0xA7400000 + 0x00200000  UEFI FD Reserved
+[uefi_fd]
+base = 0xA7100000
+size = 0x300000
+
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+[boot_image]
+header_version = 4
+pagesize = 4096

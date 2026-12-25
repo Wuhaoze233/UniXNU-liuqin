@@ -1,0 +1,29 @@
+UniXNU-liuqin Third-Party Notices and Attribution
+=================================================
+
+This repository does not include or redistribute Apple macOS system binaries,
+Apple firmware, or Xiaomi/Qualcomm proprietary firmware blobs.
+
+Original code in this repository is licensed under BSD-2-Clause-Patent unless
+otherwise indicated by a file's SPDX-License-Identifier header.
+
+Acknowledgements and upstream origins:
+- UniXNU (https://github.com/UniXNU/UniXNU) — BSD-2-Clause-Patent:
+  UEFI boot menu (UniXNUPkg), DarwinBoot, XnuPrelink, 4 KiB arm64e XNU patches,
+  and reusable Qualcomm/Apple driver kits.
+- verssionhack/UniXNU-liuqin — BSD-2-Clause-Patent:
+  Initial Xiaomi Pad 6 Pro (liuqin, SM8475 / Adreno 730.1) macOS 27.3 bring-up
+  sources preserved from tag legacy/r103-snapshot.
+- yzddmr6/onepluspad-2pro-macos — BSD-2-Clause-Patent / GPL-2.0-only:
+  Standalone repository layout, lockfile discipline, Docker Apple cross-toolchain
+  build design, and TurnipMetal architecture reference.
+- yzddmr6/xiaomipad-6pro-mainline & yzddmr6/linux-sm8450-liuqin — GPL-2.0-only:
+  Xiaomi Pad 6 Pro mainline Linux DTS and hardware bring-up reference.
+- jcs66/UniXNU-liuqin-ipados27, menglilongxia/UniXNU-liuqin-ipados27,
+  document97/UniXNU-liuqin — BSD-2-Clause-Patent:
+  SM8475 / liuqin HyperOS 3 UEFI MemoryMapLib/ConfigurationMapLib (12 GB & 8 GB),
+  Cape DTS identity, and SM8475 XNU SoC patches.
+- Project-Silicium / Mu-Silicium & Microsoft Project Mu — BSD-2-Clause-Patent:
+  UEFI firmware base.
+- Apple OSS Distributions (xnu-12377.121.6) — APSL-2.0:
+  Open-source XNU kernel base fetched at build time via pins/kernel.lock.toml.

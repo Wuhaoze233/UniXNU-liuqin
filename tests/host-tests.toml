@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Registry of offline host tests executed by tools/check-repo.py and GitHub Actions CI.
+
+[[test]]
+name = "pins-and-hygiene"
+cmd = ["python3", "tests/test_pins_and_hygiene.py"]
+
+[[test]]
+name = "memory-map"
+cmd = ["python3", "tests/test_memory_map.py"]
+
+[[test]]
+name = "dts-build"
+cmd = ["python3", "tests/test_dts_build.py"]
+
+[[test]]
+name = "boot-args"
+cmd = ["python3", "tests/test_boot_args.py"]
+
+[[test]]
+name = "patch-series-static"
+cmd = ["python3", "tests/test_patch_series.py"]
+
+[[test]]
+name = "storage-apfs-grow"
+cmd = ["python3", "tests/storage/test_apfs_grow.py"]
+
+[[test]]
+name = "storage-ufs-transport"
+cmd = ["python3", "tests/storage/test_ufs_transport.py"]

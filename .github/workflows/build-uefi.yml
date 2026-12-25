@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Cloud build of Xiaomi Pad 6 Pro (liuqin) Mu-Silicium UEFI FD (12 GB & 8 GB SKUs) and DTB.
+name: build-uefi
+
+on:
+  workflow_dispatch:
+    inputs:
+      ram_gb:
+        description: "RAM SKU to build (12, 8, or all)"
+        default: "12"
+        type: choice
+        options: ["12", "8", "all"]
+      target:
+        description: "EDK II build target"
+        default: "RELEASE"
+        type: choice
+        options: ["RELEASE", "DEBUG"]
+  push:
+    branches: [main, dev]
+    paths:
+      - boot/**
+      - boards/liuqin/memory-map.json
+      - boards/liuqin/liuqin.dts
+      - boards/liuqin/sm8475.dtsi
+      - pins/firmware.lock.toml
+      - tools/build-support/uefi.py
+      - tools/build-support/memory_map.py
+
+permissions:
+  contents: read
+
+jobs:
+  uefi:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        ram_gb: ["12", "8"]
+    steps:
+      - name: Skip unselected SKU on manual dispatch
+        if: github.event_name == 'workflow_dispatch' && inputs.ram_gb != 'all' && inputs.ram_gb != matrix.ram_gb
+        run: echo "Skipping ${{ matrix.ram_gb }} GB SKU"
+      - uses: actions/checkout@v4
+        if: github.event_name != 'workflow_dispatch' || inputs.ram_gb == 'all' || inputs.ram_gb == matrix.ram_gb
+      - name: Install UEFI & DTB build dependencies
+        if: github.event_name != 'workflow_dispatch' || inputs.ram_gb == 'all' || inputs.ram_gb == matrix.ram_gb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            acpica-tools build-essential clang-18 device-tree-compiler \
+            gcc-13 g++-13 gcc-aarch64-linux-gnu lld-18 llvm-18 \
+            nasm python3 python3-pip uuid-dev
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/lld-18 /usr/local/bin/lld
+          sudo ln -sf /usr/bin/lld-link-18 /usr/local/bin/lld-link
+          sudo ln -sf /usr/bin/llvm-ar-18 /usr/local/bin/llvm-ar
+      - name: Build liuqin DTB and Mu-Silicium UEFI FD
+        if: github.event_name != 'workflow_dispatch' || inputs.ram_gb == 'all' || inputs.ram_gb == matrix.ram_gb
+        env:
+          TARGET: ${{ inputs.target || 'RELEASE' }}
+        run: |
+          ./tools/build dtb --output out/uefi/liuqin.dtb
+          ./tools/build uefi --ram-gb "${{ matrix.ram_gb }}" --target "$TARGET" --out-dir out/uefi
+          sha256sum out/uefi/* > out/uefi/SHA256SUMS.txt
+          cat out/uefi/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'workflow_dispatch' || inputs.ram_gb == 'all' || inputs.ram_gb == matrix.ram_gb
+        with:
+          name: liuqin-uefi-${{ matrix.ram_gb }}gb
+          path: out/uefi/
+          retention-days: 30

@@ -1,0 +1,79 @@
+{
+  "board": "liuqin",
+  "soc": "SM8475",
+  "firmware_reference": "HyperOS 3 uefiplat.cfg (OS3.0.7.0.VMYCNXM, MaxMemoryRegions 74)",
+  "low_ddr_regions": [
+    {"name": "HYP",               "address": "0x80000000", "length": "0x00600000", "hob": "AddMem", "resource": "MEM_RES", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "NS_DEVICE"},
+    {"name": "DT BLOB",           "address": "0x80600000", "length": "0x00040000", "hob": "AddMem", "resource": "MEM_RES", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "XBL RAMDUMP",       "address": "0x80640000", "length": "0x001C0000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Conv",   "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "AOP",               "address": "0x80800000", "length": "0x000A0000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "SMEM",              "address": "0x80900000", "length": "0x00200000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "CUCP FW",           "address": "0x80B00000", "length": "0x00100000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "PIL Reserved",      "address": "0x85200000", "length": "0x1C200000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "Display Demura",    "address": "0xA1400000", "length": "0x02B00000", "hob": "AddMem", "resource": "MEM_RES", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_THROUGH_XN"},
+    {"name": "DBI Dump",          "address": "0xA6000000", "length": "0x00F00000", "hob": "NoHob",  "resource": "MMAP_IO", "attr": "INITIALIZED", "type": "Conv",   "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "FD Reserved",       "address": "0xA7000000", "length": "0x00100000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK"},
+    {"name": "UEFI FD",           "address": "0xA7100000", "length": "0x00300000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK"},
+    {"name": "UEFI FD Reserved",  "address": "0xA7400000", "length": "0x00200000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK"},
+    {"name": "Info Blk",          "address": "0xA7601000", "length": "0x00001000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "RtData", "arm": "WRITE_BACK_XN"},
+    {"name": "MMU PageTables",    "address": "0xA7602000", "length": "0x00003000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "Log Buffer",        "address": "0xA7605000", "length": "0x00008000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "RtData", "arm": "WRITE_BACK_XN"},
+    {"name": "UEFI Stack",        "address": "0xA760D000", "length": "0x00040000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "SEC Heap",          "address": "0xA764D000", "length": "0x0008C000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "Sched Heap",        "address": "0xA76D9000", "length": "0x00400000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "FV Region",         "address": "0xA7AD9000", "length": "0x00400000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "UEFI RESV",         "address": "0xA7ED9000", "length": "0x00127000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "BsData", "arm": "WRITE_BACK_XN"},
+    {"name": "Kernel",            "address": "0xA8000000", "length": "0x10000000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "Display Reserved",  "address": "0xB8000000", "length": "0x02B00000", "hob": "AddMem", "resource": "MEM_RES", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_THROUGH_XN"},
+    {"name": "OEM VM",            "address": "0xBB000000", "length": "0x05000000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "MTE Reserved",      "address": "0xC0000000", "length": "0x20000000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "VM PIL",            "address": "0xE0000000", "length": "0x05700000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "TZ STATS",          "address": "0xE8800000", "length": "0x01000000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "QTEE",              "address": "0xE9B00000", "length": "0x00500000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "TZApps Reserved",   "address": "0xEA000000", "length": "0x07400000", "hob": "AddMem", "resource": "MEM_RES", "attr": "UNCACHEABLE", "type": "Reserv", "arm": "UNCACHED_UNBUFFERED_XN"},
+    {"name": "Audio DMA",         "address": "0xF8000000", "length": "0x00100000", "hob": "AddMem", "resource": "MEM_RES", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+    {"name": "DXE Heap",          "address": "0xF8100000", "length": "0x07B00000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"}
+  ],
+  "high_dram_variants": {
+    "12": {
+      "comment": "12 GB Xiaomi Pad 6 Pro full high bank 0x800000000..0xA80000000 (10.00 GiB): 6.0 GiB managed window at top (+384 MiB UEFI headroom) + 3.37 GiB adopted via darwinboot-memory-outside (~9.37 GiB total).",
+      "owned_memory_size": "0x180000000",
+      "regions": [
+        {"name": "DRAM High Low",      "address": "0x800000000", "length": "0x30000000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"},
+        {"name": "HYP Reserved",       "address": "0x830000000", "length": "0x10000000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+        {"name": "DRAM High Outside",  "address": "0x840000000", "length": "0xA7E00000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"},
+        {"name": "Window Split Guard", "address": "0x8E7E00000", "length": "0x00200000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+        {"name": "DRAM High Main",     "address": "0x8E8000000", "length": "0x198000000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"}
+      ]
+    },
+    "8": {
+      "comment": "8 GB Xiaomi Pad 6 Pro full high bank 0x800000000..0x980000000 (6.00 GiB): 4.0 GiB managed window at top (+384 MiB UEFI headroom) + 1.37 GiB adopted via darwinboot-memory-outside (~5.37 GiB total).",
+      "owned_memory_size": "0x100000000",
+      "regions": [
+        {"name": "DRAM High Low",      "address": "0x800000000", "length": "0x30000000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"},
+        {"name": "HYP Reserved",       "address": "0x830000000", "length": "0x10000000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+        {"name": "DRAM High Outside",  "address": "0x840000000", "length": "0x27E00000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"},
+        {"name": "Window Split Guard", "address": "0x867E00000", "length": "0x00200000",  "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Reserv", "arm": "WRITE_BACK_XN"},
+        {"name": "DRAM High Main",     "address": "0x868000000", "length": "0x118000000", "hob": "AddMem", "resource": "SYS_MEM", "attr": "SYS_MEM_CAP", "type": "Conv",   "arm": "WRITE_BACK_XN"}
+      ]
+    }
+  },
+  "other_memory_regions": [
+    {"name": "IMEM Base",          "address": "0x14680000", "length": "0x0002A000", "hob": "NoHob",  "resource": "MMAP_IO", "attr": "INITIALIZED", "type": "Conv", "arm": "NS_DEVICE"},
+    {"name": "IMEM Cookie Base",   "address": "0x146AA000", "length": "0x00016000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "INITIALIZED", "type": "Conv", "arm": "NS_DEVICE"}
+  ],
+  "register_regions": [
+    {"name": "IPC_ROUTER_TOP",     "address": "0x00400000", "length": "0x00100000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "SECURITY CONTROL",   "address": "0x00780000", "length": "0x00007000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "QUP",                "address": "0x00800000", "length": "0x00300000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "PRNG_CFG_PRNG",      "address": "0x010C0000", "length": "0x0000C000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "CRYPTO0 CRYPTO",     "address": "0x01DC0000", "length": "0x00040000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "TCSR_TCSR_REGS",     "address": "0x01FC0000", "length": "0x00030000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "PERIPH_SS",          "address": "0x08800000", "length": "0x00100000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "USB",                "address": "0x0A600000", "length": "0x00200000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "AOSS",               "address": "0x0B000000", "length": "0x04000000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "TLMM",               "address": "0x0F000000", "length": "0x01000000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "SMMU",               "address": "0x15000000", "length": "0x00200000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"},
+    {"name": "APSS_HM",            "address": "0x17000000", "length": "0x02000000", "hob": "AddDev", "resource": "MMAP_IO", "attr": "UNCACHEABLE", "type": "MmIO", "arm": "NS_DEVICE"}
+  ]
+}

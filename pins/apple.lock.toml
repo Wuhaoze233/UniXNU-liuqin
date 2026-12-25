@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Apple macOS 27.3 (26C5035r) restore image inputs and verified volume metadata.
+# Apple binaries are never committed to this repository; only URLs, UUIDs and SHA-256 digests are recorded.
+
+[source."26C5035r"]
+url = "https://updates.cdn-apple.com/2026FallSeed/53df7654-4865-4259-8dae-30177b76f104/UniversalMac_27.3_26C5035r_Restore.ipsw"
+product = "Mac17,11"
+version = "27.3"
+build = "26C5035r"
+device_class = "k114cap"
+chip_id = 24656
+board_id = 4
+kernelcache_member = "kernelcache.release.mac17j"
+kernelcache_decompressed_sha256 = "d1003b5143ffd88439b4d45b6017f587171cfe6855660bed05370a2ea5db9fe9"
+fetch = [
+  "KernelCache",
+  "DeviceTree",
+  "StaticTrustCache",
+  "Cryptex1,SystemTrustCache",
+  "Cryptex1,AppTrustCache",
+]
+
+[volumes."26C5035r"]
+os_volume_uuid = "84581E99-85BE-4957-AC53-2947E887B3E4"
+os_image_sha256 = "40d8282eb8650da9b4d7437a981764c48d47ee4bdc5b8b362248f25ecbce0e70"
+systemos_volume_uuid = "6678E466-2F88-4C56-9408-DC7361BAA0BA"
+systemos_image_sha256 = "14330ed990fe7022114b10718f4defe3049d49b6e5d52fd3ac71a487541cd1f3"
+app_volume_uuid = "F2AEA010-C8EB-4AF8-92A9-4B90781CD668"
+app_image_sha256 = "797bb1e07e354e80e75d3be2658d8f586b343dbdc05cb93cb880e772ab0d23d1"
+
+[apple_oss_headers]
+IOStorageFamily = { url = "https://github.com/apple-oss-distributions/IOStorageFamily.git", ref = "IOStorageFamily-337.100.1", commit = "7edb88fbae296fb7c8ce2f64e115e116e566d51c" }
+IOHIDFamily = { url = "https://github.com/apple-oss-distributions/IOHIDFamily.git", ref = "IOHIDFamily-2238.120.5", commit = "e31e90a24c27ad6cbe981650d12a1a4124065b03" }
+libplatform = { url = "https://github.com/apple-oss-distributions/libplatform.git", ref = "libplatform-375.120.2", commit = "b7ed7cf5cf7dd12b98672435db2225a860f199d8" }
+libdispatch = { url = "https://github.com/apple-oss-distributions/libdispatch.git", ref = "libdispatch-1542.100.32", commit = "701f4d1a24ae9c6863901bbbb22624b7d1b87321" }
+AvailabilityVersions = { url = "https://github.com/apple-oss-distributions/AvailabilityVersions.git", ref = "AvailabilityVersions-157.2", commit = "149b1777f3e8c2133042d8e188f72e3adf6a7110" }
+libpthread = { url = "https://github.com/apple-oss-distributions/libpthread.git", ref = "libpthread-539.100.4", commit = "1f4f5265b319111142f1bf3a27d4484ef5a98314" }

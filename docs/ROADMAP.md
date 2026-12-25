@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
+# 开发路线图（面向小米平板 6 Pro 日用可用水准）
+
+本项目以 `yzddmr6/onepluspad-2pro-macos` 为日用体验标杆，分 6 个阶段推进：
+
+- **Phase 0（当前阶段 — 底座重构与云端可复现构建）**：
+  - [x] 迁移至路线 A 独立主仓，保留 `legacy/r103-snapshot`
+  - [x] 建立 `pins/*.lock.toml`、`boards/liuqin/`（默认 12+512 GB，兼容 8 GB）、HyperOS 3 `liuqinPkg` UEFI 叠加包
+  - [x] 99 个 `xnu-12377.121.6` 补丁实测干净应用
+  - [x] 搭建离线主机门禁（`tools/check-repo.py`）与 GitHub Actions 云端 CI（`pr-check`、`build-image`、`build-uefi`、`build-kernel`）
+  - [ ] 发布首个 GHCR 构建镜像并在云端跑通 UEFI FD + XNU 独立内核 + 驱动归档全自动编译
+  - [ ] 待平板解锁 BL 后完成首次纯内存 `fastboot boot` 基线复现
+- **Phase 1（核心联网与交互可用）**：
+  - 原生 macOS `IO80211Controller` / `airportd` Wi-Fi + `ath11k` 64 帧 RX BA / REO 全速修复
+  - 蓝牙配对与重启持久化（键鼠、耳机）
+  - 修复磁吸键盘盖 WN8030 I2C13 超时 + 原生触控板三/四指手势
+  - NT36532 华星/天马双面板自动识别 + 原生多点触控 + 自动屏幕软键盘（OSK）+ 小米灵感触控笔 2
+- **Phase 2（音频、电源、温控与深度休眠）**：
+  - 4× CS35L41 扬声器（出厂校准 + 0 dB 安全增益）+ WCD9380 麦克风（ADSP AudioReach + 19.2 MHz RT 缓冲修复）
+  - ADSP PAS1 (`0x9fd00000`) + PMIC GLINK 电池/充电/低电量模式 + SM8475 CPU DVFS/温控 + 开机首分钟 CPU 负载治理
+  - SM8475 `platform-sleep=1` 深度休眠、电源键/霍尔开合唤醒与 PSCI 干净关机
+- **Phase 3（图形栈升级与显示打磨）**：
+  - 参照 `TurnipMetal` 淘汰 `metal2vulkan`，直接继承 Metal 基类 + 静态链接 Mesa Turnip (Adreno 730 GMEM/UBWC) + 独立进程编译器插件
+  - 零拷贝多通道 DPU、硬件光标平面、多档 HiDPI 缩放与原生系统亮度滑块（KTZ8866）
+- **Phase 4（独立存储、多系统共存与无损升级）**：
+  - 独立 GPT 分区（`macos_esp` + `macos_nvram` + `macos` 稀疏 APFS）与双容器系统盘
+  - `BOOT.BIN` 只读项目映像叠加（无损更新）+ Stage 0 触控多系统菜单 + 失败自动回退守卫
+  - 评估升级至 macOS 27.3 正式版 `26C62`
+- **Phase 5（完整生态补齐）**：
+  - `AppleAuthStore`（Apple ID / App Store / iCloud / 推送）
+  - USB 3.0 5 Gbps Host/OTG + `FSA4480` DisplayPort Alt Mode 外接显示器
+  - SM8475 Iris2 VideoToolbox 硬件视频编解码、前后摄像头（IMX596 / S5KJN1）与 SLPI 自动旋转

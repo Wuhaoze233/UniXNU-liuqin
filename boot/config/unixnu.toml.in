@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Template for EFI/UniXNU/unixnu.toml on Xiaomi Pad 6 Pro (liuqin).
+timeout = 3
+ui_scale = 2
+
+[[entry]]
+title = "macOS 27.3 (Xiaomi Pad 6 Pro)"
+loader = "firmware"
+kernel = "\\EFI\\UniXNU\\Payloads\\kernel.macho"
+adt = "\\EFI\\UniXNU\\Payloads\\kernel.macho.adt"
+trustcache = "\\EFI\\UniXNU\\Payloads\\kernel.macho.trustcache"
+gpuaddon = "\\EFI\\UniXNU\\Payloads\\kernel.macho.gpuaddon"
+args = "@KERNEL_ARGS@"

@@ -1,90 +1,66 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
 # UniXNU-liuqin
 
-macOS 27.3 (26C5035r) on the Xiaomi Pad 6 Pro (`liuqin`, SM8475 / Adreno 730.1), booted through the [UniXNU](https://github.com/verssionhack/UniXNU) UEFI path.
+**在小米平板 6 Pro（代号 `liuqin`，骁龙 8+ Gen 1 / SM8475，Adreno 730.1）上原生运行 macOS 27.3（`26C5035r`，arm64e）。**
 
-This repository holds only the liuqin-specific sources and build scripts. They overlay a UniXNU checkout (`ROOT` in the scripts points to it) and the external workspace under `/media/disk_4/unixnu_workspace/`. Firmware, Apple binaries and build outputs are not included.
+本项目采用独立、锁版本、模块化的主仓架构（路线 A，参照 `yzddmr6/onepluspad-2pro-macos` 的工程规范），面向 **12+512 GB**（同时兼容 `12+256` / `8+256` / `8+128` 与华星/天马双面板）、**HyperOS 3** 底层固件与**云端编译 + 本地 Linux/Windows 实机验证**工作流长期演进。
 
-**Last image confirmed to reach the desktop:** `boot.img` sha256 `b2572ef0b08ecedd9fd866b0831a90ffb753c93f19b3216b895e4d4753a01c1a` (capture `boot-gpu-20261125-204913`: lit framebuffer, WindowServer, loginwindow, Dock, Finder, Terminal, Wi-Fi scan 14 APs, Bluetooth active). Kernel layout gates pass: `__TEXT=0x1d0000`, `__DATA=0x280000`, `aes_gate=PASS`.
+> 原始 `r103` 历史快照已完整保留于 Git 标签 `legacy/r103-snapshot` 与 `main` 分支。
 
-## Finished (verified on hardware)
+## 硬件与子系统状态
 
-| Area | State | Notes |
-| --- | --- | --- |
-| Display 2880x1800 landscape | Done | 120 Hz default, 144 / 60 Hz switching, DPU double buffering |
-| Adreno 730 GPU / Metal | Done | GMU, ZAP, `AGXAccelerator` registered, DCVS, write-combining BOs |
-| Desktop (WindowServer, Dock, Finder) | Done | Auto-login user `unixnu`, setup skipped |
-| Persistent Data (UFS) | Done | APFS grown to ~199 GiB, reused across boots with `--persistent-data reuse` |
-| Touchscreen (NT36532) | Done | SPI4 + DMA, absolute pointer and click |
-| Backlight, buttons, Hall sensor | Done | |
-| Wi-Fi (WCN6855) | Scan works | `ath11k` + `mac80211` + `cfg80211`, `en0`, `unixnu-wpa_supplicant`; scan finds 10-25 APs |
-| Bluetooth (WCN6855) | Controller up | UART20 at 3.2 Mbps, `bluetoothd`, `BlueTool` |
-| Idle CPU / heat after login | Mostly done | `no-lc=1`, short exec deny list, disabled-service lists |
+| 子系统 | 状态 | 说明 |
+| --- | :---: | --- |
+| **仓库骨架 / 依赖锁定 / CI 门禁** | ✅ 已完成 | 路线 A 独立主仓，`pins/*.lock.toml` 全锁定，零硬编码本机路径，99 个 XNU 补丁实测干净应用 |
+| **板级设备树与 UEFI（12 GB / 8 GB）** | ✅ 已构建验证 | `boards/liuqin/liuqin.dts` + `boot/uefi/.../liuqinPkg`（对齐 HyperOS 3 `OS3.0.7.0.VMYCNXM`），支持云端 Actions 编译 |
+| **显示 2880×1800 横屏** | ✅ 源码已迁移 | 120 Hz 默认，144/60 Hz 切换，DPU 双缓冲，KTZ8866 背光（待升级零拷贝多通道与原生亮度滑块） |
+| **GPU（Adreno 730.1 / Metal）** | 🟡 内核态就绪 | GMU / HFI / ZAP / DCVS / Write-Combining 已迁移；Phase 3 规划升级为 `TurnipMetal` 直连架构 |
+| **触控屏（NT36532 SPI4）** | 🟡 单指可用 | CSOT 固件单指点击已迁移；Phase 1 补齐天马屏自动识别、多点手势、自动软键盘与小米灵感触控笔 2 |
+| **磁吸键盘盖（WN8030 I2C13）** | 🟠 排障中 | Phase 1 优先修复 I2C13 写入超时，补齐原生三/四指触控板手势 |
+| **Wi-Fi / 蓝牙（WCN6855 / QCA6490）** | 🟡 硬件已连通 | `ath11k` 扫描与 UART20 3.2 Mbps 蓝牙已迁移；Phase 1 升级原生 `IO80211Controller`/`airportd` 与蓝牙配对持久化 |
+| **音频（4× CS35L41 + WCD9380）** | 📋 Phase 2 | ADSP AudioReach 四扬声器（出厂校准 + 安全增益）与板载麦克风 |
+| **电池 / 快充 / 温控 / 深度休眠** | 📋 Phase 2 | ADSP PAS1 (`0x9fd00000`) + PMIC GLINK + CPU DVFS + SM8475 `platform-sleep=1` |
+| **独立分区 / 多系统 / 无损更新** | 📋 Phase 4 | 独立 `macos` + `macos_esp` + `macos_nvram` 分区、Stage 0 引导菜单与只读项目映像 |
+| **Apple ID / USB 3.0 OTG / Iris2 / 相机** | 📋 Phase 5 | `AppleAuthStore`、`QcomDwc3` + `FSA4480` DP 外显、Iris2 硬解/硬编、前后摄 |
 
-## Not finished
+## 仓库目录
 
-| Area | State |
+| 目录 | 职责 |
 | --- | --- |
-| Wi-Fi association and DHCP | Not tested on hardware (WPA2-PSK via `wpa_cli`) |
-| Bluetooth pairing and data | Not tested with a peer device |
-| Keyboard cover (I2C13) | I2C write times out, no interrupts |
-| Touchpad on the cover | Unverified |
-| Pen and multitouch gestures | Not implemented |
-| CPU load during the first minute after login | Still high (`WindowServer`, `launchd`, `dasd`, `cloudd`, `mobileassetd`, `contextstored`, `searchpartyd`); a larger exec deny list is untested |
-| Audio, camera, battery and charging UI, sleep/wake | Not started |
+| `pins/` | 外部源码、macOS 27.3 IPSW、UEFI 树、驱动仓库与构建容器的版本及 SHA-256 锁定 |
+| `boards/liuqin/` | 多 SKU 板级定义（`board.toml`）、SM8475 DTSI、`liuqin.dts`、`gop.toml` 与 12/8 GB 内存表源数据 |
+| `boot/` | Mu-Silicium `liuqinPkg` UEFI 叠加包、`UniXNUPkg` 启动菜单与 `unixnu.toml` 模板 |
+| `kernel/` | `xnu-12377.121.6` 配置碎片、prelink 锚点与 99 个有序补丁（`base/` + `sm8475/` + `macos/`） |
+| `drivers/` | 分层驱动源码：`common/`（SMMU、GENI、WCN 供电、上游补丁）、`soc/`（Adreno 730、DPU、WCN6855、UFS）、`board/liuqin/`（触控、键盘、背光、按键） |
+| `userland/` | 启动 shim 与用户态组件（后续容纳 TurnipMetal、OSK、Wi-Fi/BT 服务、状态栏工具） |
+| `tools/` | 统一 CLI（`tools/build`）、仓内门禁（`tools/check-repo.py`）、跨平台设备检测脚本（`tools/device-info.py`）及云端 Docker 构建配方 |
+| `tests/` | 离线主机单元测试与静态校验门禁（`tests/host-tests.toml`） |
+| `docs/` | 架构设计、硬件规格、开发路线图、云端构建与 HyperOS 3 解锁备份指南 |
 
-A larger exec deny list that redirected 40+ daemons to `/var/liuqin/parkd` made the desktop black (Dock and Finder never appeared) and is not used.
+## 快速开始
 
+### 1. 运行离线门禁测试
 
----
+```sh
+./tools/build preflight
+./tools/build test
+./tools/build test --verify-xnu   # 同时拉取锁定版本 XNU 并校验全部 99 个补丁
+```
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/logo-light.svg">
-    <img alt="UniXNU" src="assets/logo-light.svg" width="200">
-  </picture>
-</p>
+### 2. 本地平板准备（Linux / Windows，解锁前即可执行只读检查）
 
-<p align="center">
-  <a href="https://unixnu.com"><img alt="Documentation" src="https://img.shields.io/badge/docs-unixnu.com-2A5BD7?logo=readthedocs&logoColor=white"></a>
-  <a href="https://t.me/unixnu"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-@unixnu-26A5E4?logo=telegram&logoColor=white"></a>
-  <a href="https://qun.qq.com/universal-share/share?ac=1&authKey=Pubz23DOCY76nxjlGuSms2zesk4jRvas4zrXJRYk7omf7CprXbGQigLEI%2BCoYR8D&busi_data=eyJncm91cENvZGUiOiIxMTI2MTE2NzU5IiwidG9rZW4iOiJwSHJsUDN1UnN2Vi8yM210TjJRbzBIcERmcUpyOS9lb0hHVVpadWdvVFdScVpSYUFLT1YzTk5TWC9mN2xWYmtIIiwidWluIjoiMzE1MTEwOTc0MSJ9&data=_cJgr-jX9yJ2-GXwVjRN5FOhDyk5B-HAfIk5LSunbW_XkkmKqNXbpH33wzP93J0p9DI1fbjgBUrUfTVhwDcxjg&svctype=4&tempid=h5_group_info"><img alt="QQ Group" src="https://img.shields.io/badge/QQ%20Group-join-12B7F5?logo=qq&logoColor=white"></a>
-  <a href="https://x.com/UniXNU_new"><img alt="X" src="https://img.shields.io/badge/X-@UniXNU__new-000000?logo=x&logoColor=white"></a>
-</p>
+```sh
+python3 tools/device-info.py backup-guide
+python3 tools/device-info.py pre-unlock --save liuqin-pre-unlock.json
+```
 
-<p align="center">
-  English | <a href="README.zh-CN.md">简体中文</a>
-</p>
+更多细节请参阅 [docs/README.md](docs/README.md)：
+- [架构设计](docs/ARCHITECTURE.md)
+- [小米平板 6 Pro 硬件参考](docs/HARDWARE.md)
+- [6 阶段开发路线图](docs/ROADMAP.md)
+- [云端编译与本地协同工作流](docs/CLOUD-BUILD.md)
+- [HyperOS 3 解锁 BL 与安全备份指南](docs/UNLOCK-AND-BACKUP.md)
 
-# UniXNU
+## 致谢与许可
 
-> **Migration notice:** Update your device repository for shared SoC support and canonical component names. Follow the [migration guide](https://unixnu.com/porting/migration).
-
-An independent project to run iOS and macOS on non-Apple ARM64 hardware through UEFI. Like OpenCore, UniXNU is a general UEFI environment and driver loading system: it loads the drivers a device needs and boots the OS through a common UEFI layer.
-
-UniXNU provides shared build tools, ARM64 support, OS profiles and reusable components for ports across SoCs and devices. SoC repositories supply common platform support, and device repositories supply board configuration and hardware integration.
-
-**🎉 News:** Adreno740 and AdrenoMetal implement GPU acceleration for A740/SM8550. See the [Adreno 740 driver documentation](https://unixnu.com/drivers/adreno740).
-
-Documentation: [unixnu.com](https://unixnu.com). Start with [Port a device](https://unixnu.com/porting/) or [Build and boot](https://unixnu.com/building).
-
-## Repositories
-
-| Repository | Contents |
-| --- | --- |
-| [UniXNU](https://github.com/UniXNU/UniXNU) | Build tools, component catalog, ARM64 support, OS profiles, UEFI package, documentation |
-| [UniXNU-sm8550-common](https://github.com/UniXNU/UniXNU-sm8550-common) | Shared SM8550 support |
-| [UniXNU-sheng](https://github.com/UniXNU/UniXNU-sheng) | Xiaomi Pad 6S Pro |
-| [uefi-sheng](https://github.com/UniXNU/uefi-sheng) | UEFI firmware for the Xiaomi Pad 6S Pro |
-
-Clone with `--recurse-submodules`.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-The macOS 27 profile follows [macOS-DroidVM](https://github.com/Droid-VM/macOS-DroidVM), the DroidVM port booted with UniXNU, for its kernel patches (the union root volume, code signature pages on a 4K kernel, the 24 MHz timebase, the realtime and mmap fixes, exec denial) and for the account setup in the Data seed.
-
-## License
-
-BSD-2-Clause-Patent. See [LICENSE](LICENSE).
+本项目参考或使用了以下开源社区项目的成果与设计：`UniXNU`、`yzddmr6/onepluspad-2pro-macos`、`yzddmr6/xiaomipad-6pro-mainline`、`verssionhack/UniXNU-liuqin`、`jcs66/UniXNU-liuqin-ipados27`、`document97/UniXNU-liuqin`、`psych2090707/liuqin-fedora`、`Mu-Silicium` 与 Apple 开源 XNU。详见 [NOTICE](NOTICE) 与 [LICENSE](LICENSE)。

@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""Unified build and verification CLI for UniXNU-liuqin (Xiaomi Pad 6 Pro, SM8475)."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def cmd_preflight(_args: argparse.Namespace) -> int:
+    required = ['python3', 'git', 'dtc', 'patch']
+    optional = ['clang', 'lld', 'mcopy', 'docker', 'aarch64-linux-gnu-gcc', 'fastboot', 'adb']
+    missing_req = [t for t in required if shutil.which(t) is None]
+    print('=== Required host tools ===')
+    for t in required:
+        print(f'  {t:<24} {shutil.which(t) or "MISSING"}')
+    print('=== Optional / build / flash tools ===')
+    for t in optional:
+        print(f'  {t:<24} {shutil.which(t) or "not installed"}')
+    if missing_req:
+        print(f'\nFAIL: missing required tools: {", ".join(missing_req)}', file=sys.stderr)
+        return 1
+    print('\nPASS: preflight checks satisfied')
+    return 0
+
+
+def cmd_memory_map(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/build-support/memory_map.py'), '--ram-gb', args.ram_gb]
+    if args.check:
+        cmd.append('--check')
+    if args.output:
+        cmd += ['--output', str(args.output)]
+    return subprocess.run(cmd).returncode
+
+
+def cmd_dtb(args: argparse.Namespace) -> int:
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        'dtc', '-I', 'dts', '-O', 'dtb',
+        '-i', str(ROOT / 'boards/liuqin'),
+        '-o', str(out),
+        str(ROOT / 'boards/liuqin/liuqin.dts'),
+    ]
+    res = subprocess.run(cmd)
+    if res.returncode == 0:
+        print(f'Built DTB: {out} ({out.stat().st_size} bytes)')
+    return res.returncode
+
+
+def cmd_verify_patches(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/build-support/kernel.py'), '--xnu-dir', str(args.xnu_dir)]
+    if args.no_fetch:
+        cmd.append('--no-fetch')
+    if args.verbose:
+        cmd.append('--verbose')
+    return subprocess.run(cmd).returncode
+
+
+def cmd_uefi(args: argparse.Namespace) -> int:
+    cmd = [
+        sys.executable, str(ROOT / 'tools/build-support/uefi.py'),
+        '--ram-gb', args.ram_gb,
+        '--target', args.target,
+        '--work-dir', str(args.work_dir),
+        '--out-dir', str(args.out_dir),
+    ]
+    if args.stage_only:
+        cmd.append('--stage-only')
+    return subprocess.run(cmd).returncode
+
+
+def cmd_test(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/check-repo.py')]
+    if args.verify_xnu:
+        cmd.append('--verify-xnu')
+    return subprocess.run(cmd).returncode
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog='tools/build', description=__doc__)
+    sub = ap.add_subparsers(dest='command', required=True)
+
+    p = sub.add_parser('preflight', help='Check required and optional host tools')
+    p.set_defaults(func=cmd_preflight)
+
+    p = sub.add_parser('memory-map', help='Validate memory-map.json and generate/check MemoryMapLib.c')
+    p.add_argument('--ram-gb', choices=('12', '8'), default='12')
+    p.add_argument('--check', action='store_true')
+    p.add_argument('--output', type=Path, default=None)
+    p.set_defaults(func=cmd_memory_map)
+
+    p = sub.add_parser('dtb', help='Compile boards/liuqin/liuqin.dts to DTB')
+    p.add_argument('--output', type=Path, default=ROOT / 'out/dtb/liuqin.dtb')
+    p.set_defaults(func=cmd_dtb)
+
+    p = sub.add_parser('verify-patches', help='Fetch pinned xnu-12377.121.6 and test applying full patch series')
+    p.add_argument('--xnu-dir', type=Path, default=Path('/tmp/liuqin-xnu-verify'))
+    p.add_argument('--no-fetch', action='store_true')
+    p.add_argument('--verbose', action='store_true')
+    p.set_defaults(func=cmd_verify_patches)
+
+    p = sub.add_parser('uefi', help='Stage or build Mu-Silicium UEFI FD for liuqin (12 GB or 8 GB)')
+    p.add_argument('--ram-gb', choices=('12', '8'), default='12')
+    p.add_argument('--target', choices=('RELEASE', 'DEBUG'), default='RELEASE')
+    p.add_argument('--work-dir', type=Path, default=Path('/tmp/liuqin-uefi-work'))
+    p.add_argument('--out-dir', type=Path, default=ROOT / 'out/uefi')
+    p.add_argument('--stage-only', action='store_true')
+    p.set_defaults(func=cmd_uefi)
+
+    p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage offline checks')
+    p.add_argument('--verify-xnu', action='store_true', help='Also fetch pinned XNU and apply full patch series')
+    p.set_defaults(func=cmd_test)
+
+    args = ap.parse_args(argv)
+    return args.func(args)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

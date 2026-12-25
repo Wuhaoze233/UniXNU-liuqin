@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Build and publish the pinned Linux x86_64 Apple cross-build container to GHCR when Dockerfile changes.
+name: build-image
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - tools/build-support/Dockerfile
+      - pins/kernel-build.lock.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned GHCR tag
+        id: pin
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import hashlib, pathlib, tomllib
+          lock = tomllib.loads(pathlib.Path('pins/kernel-build.lock.toml').read_text())['container']
+          sha = hashlib.sha256(pathlib.Path(lock['dockerfile']).read_bytes()).hexdigest()
+          assert lock['dockerfile_sha256'] == sha, 'Dockerfile SHA mismatch in pins/kernel-build.lock.toml'
+          tag = lock['image'].split(':', 1)[1]
+          assert tag == sha[:16], 'Container tag must equal first 16 hex chars of Dockerfile SHA-256'
+          print(f"image={lock['registry']}:{tag}")
+          PY
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push container if not published
+        env:
+          IMAGE: ${{ steps.pin.outputs.image }}
+        run: |
+          if docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE is already published"
+            exit 0
+          fi
+          docker build --platform linux/amd64 --build-arg JOBS="$(nproc)" -t "$IMAGE" - < tools/build-support/Dockerfile
+          docker push "$IMAGE"

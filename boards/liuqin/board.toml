@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Board description for Xiaomi Pad 6 Pro (liuqin, Qualcomm SM8475 / Snapdragon 8+ Gen 1).
+# Default SKU targets 12 GB RAM + 512 GB UFS (HyperOS 3 baseline) with full multi-SKU support.
+
+[board]
+name = "liuqin"
+model_name = "Xiaomi Pad 6 Pro"
+retail_model = "23046RP50C"
+soc = "SM8475"
+soc_codename = "cape"
+default_sku = "12gb-512gb"
+default_os = "macos-27.3-26C5035r"
+
+[identity]
+msm_ids = [0x213, 0x212, 0x21c]
+soc_id = 531
+board_id = 0x10008
+miboard_id = 0x10
+mac_model = "Mac17,11"
+target_type = "K114c"
+target_sub_type = "K114cAP"
+
+[skus."12gb-512gb"]
+ram_gb = 12
+storage_gb = 512
+high_dram_start = 0x800000000
+high_dram_end = 0xA80000000
+owned_memory_size = 0x180000000
+darwin_main_base = 0x8E8000000
+darwin_main_size = 0x198000000
+# 512 GB UFS LUN0 userdata starts at 0x2A1600; exact last_lba is probed dynamically from GPT.
+expected_data_gib = 440
+
+[skus."12gb-256gb"]
+ram_gb = 12
+storage_gb = 256
+high_dram_start = 0x800000000
+high_dram_end = 0xA80000000
+owned_memory_size = 0x180000000
+darwin_main_base = 0x8E8000000
+darwin_main_size = 0x198000000
+expected_data_gib = 199
+
+[skus."8gb-256gb"]
+ram_gb = 8
+storage_gb = 256
+high_dram_start = 0x800000000
+high_dram_end = 0x980000000
+owned_memory_size = 0x100000000
+darwin_main_base = 0x868000000
+darwin_main_size = 0x118000000
+expected_data_gib = 199
+
+[skus."8gb-128gb"]
+ram_gb = 8
+storage_gb = 128
+high_dram_start = 0x800000000
+high_dram_end = 0x980000000
+owned_memory_size = 0x100000000
+darwin_main_base = 0x868000000
+darwin_main_size = 0x118000000
+expected_data_gib = 95
+
+[display]
+panel_width = 1800
+panel_height = 2880
+landscape_width = 2880
+landscape_height = 1800
+dpi = 309
+default_hz = 120
+supported_hz = [60, 120, 144]
+backlight_ic = "kinetic,ktz8866"
+backlight_bus = "i2c1@0x984000"
+backlight_addr = 0x11
+splash_base = 0xB8000000
+splash_size = 0x02B00000
+
+[display.panels.csot]
+vendor = "CSOT"
+panel_id = 0x5973
+dts_name = "m81_42_02_0b"
+touch_fw = "novatek_nt36532_m81_fw_csot.bin"
+touch_fw_index = 0
+
+[display.panels.tianma]
+vendor = "Tianma"
+panel_id = 0x5974
+dts_name = "m81_36_02_0a"
+touch_fw = "novatek_nt36532_m81_fw_tm.bin"
+touch_fw_index = 1
+
+[input]
+touch_ic = "novatek,nt36532"
+touch_bus = "spi4@0x990000"
+touch_qup_wrapper = 0x9C0000
+touch_irq_gpio = 21
+touch_smmu_sid = 0x5A3
+keyboard_ic = "nanosic,wn8030"
+keyboard_bus = "i2c13@0xA94000"
+keyboard_addr = 0x4C
+keyboard_irq_gpio = 50
+keyboard_reset_gpio = 83
+keyboard_wake_gpio = 42
+keyboard_power_gpio = 62
+keyboard_status_gpio = 46
+stylus_protocol = "xiaomi-pen2-nt36532"
+stylus_status = "planned-phase1"
+
+[wireless]
+chip = "QCA6490 / WCN6855"
+wifi_driver = "ath11k"
+wifi_board_data = "bd_m81gf.elf"
+wifi_pcie_bdf = 0x100
+wifi_smmu_sid = 0x1C01
+wifi_smmu_bank = 73
+bt_uart = "uart20@0x894000"
+bt_baud = 3200000
+bt_smmu_sid = 0x483
+
+[audio]
+speakers = "4x Cirrus Logic CS35L41 (0x40..0x43)"
+microphone = "Qualcomm WCD9380 (SoundWire / LPASS / ADSP AudioReach)"
+adsp_carveout_base = 0x9FD00000
+adsp_carveout_size = 0x03100000
+status = "planned-phase2"
+
+[usb]
+controller = "Synopsys DWC3 + QMP USB 3.0 PHY + NXP eUSB2 + UCSI"
+dp_mux = "Fairchild FSA4480 (i2c@0x994000 addr 0x42)"
+usb_debug_default = true
+
+[boot]
+header_version = 4
+pagesize = 4096
+ramoops_base = 0xA7000000
+ramoops_size = 0x00400000
+uefi_fd_base = 0xA7100000
+uefi_fd_size = 0x00300000
+max_boot_args_bytes = 1022
+# Canonical Phase 0 macOS 27.3 (26C5035r) boot arguments (validated < 1022 bytes by tests/test_boot_args.py).
+kernel_args = [
+  "debug=0x14e",
+  "kt_fixed_zones=120",
+  "-no_slto_panic",
+  "use_contiguous_hint=0",
+  "native-source-storage=1",
+  "native-ufs-root=1",
+  "offline-mobile-graphics-load=1",
+  "offline-mobile-graphics-client=1",
+  "offline-legacy-register=1",
+  "offline-legacy-gop=1",
+  "offline-legacy-unit-scale=2",
+  "offline-legacy-pm=1",
+  "offline-legacy-validate=1",
+  "offline-legacy-transfer=1",
+  "offline-legacy-phase=4",
+  "aks=1",
+  "armcpu-self-ipi=1",
+  "armcpu-edge=1",
+  "vsync=120",
+  "no-lc=1",
+  "liuqin_usb=1",
+  "liuqin-input=1",
+  "liuqin-data=1",
+]
