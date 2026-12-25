@@ -688,7 +688,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         if 'arm64e' not in lipo:
             raise RuntimeError(f'{archive} is not arm64e: {lipo}')
         defined = [
-            line for line in subprocess.check_output([str(nm_bin), '-g', '--defined-only', str(archive)], env=env, text=True).splitlines()
+            line for line in subprocess.check_output([str(nm_bin), '-gU', str(archive)], env=env, text=True).splitlines()
             if line.strip() and not line.endswith(':')
         ]
         sha = hashlib.sha256(archive.read_bytes()).hexdigest()
