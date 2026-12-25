@@ -389,6 +389,31 @@ def prepare_xnu_and_fakeroot(work_dir: Path, env: dict[str, str], jobs: int) -> 
             objs.append(out_o)
         run(['xcrun', 'libtool', '-static', '-o', cc_kext_a, *objs], env=env)
 
+    # 8. Build weak bootstrap archive for optional board/verified-root hooks in standalone XNU link
+    stubs_a = fakeroot / 'usr/local/lib/kernel/libliuqin_bootstrap_stubs.a'
+    if not stubs_a.is_file():
+        stubs_dir = work_dir / 'build/bootstrap_stubs'
+        stubs_dir.mkdir(parents=True, exist_ok=True)
+        stubs_c = stubs_dir / 'liuqin_bootstrap_stubs.c'
+        stubs_o = stubs_dir / 'liuqin_bootstrap_stubs.o'
+        stubs_c.write_text(
+            '/* Weak fallback definitions for standalone XNU 12377.121.6 link;\n'
+            ' * overridden by strong board & VerifiedRoot archives at final prelink. */\n'
+            '#include <stdint.h>\n'
+            'typedef int32_t dev_t;\n'
+            '__attribute__((weak)) volatile int native_owner_root_accepted = 0;\n'
+            '__attribute__((weak)) volatile dev_t native_owner_root_mount_device = -1;\n'
+            '__attribute__((weak)) void native_exit_trace(int pid, const char *name, int status) {\n'
+            '    (void)pid; (void)name; (void)status;\n'
+            '}\n',
+            encoding='utf-8',
+        )
+        run([
+            'xcrun', 'clang', '-target', 'arm64e-apple-ios27.0', '-arch', 'arm64e',
+            '-mkernel', '-Os', '-c', stubs_c, '-o', stubs_o,
+        ], env=env)
+        run(['xcrun', 'libtool', '-static', '-o', stubs_a, stubs_o], env=env)
+
     return xnu_work, fakeroot
 
 
@@ -431,7 +456,7 @@ def build_kernel(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> P
         f'MEMORY_SIZE={mem_bytes}',
         f'SYSCTL_HW_PHYSICALCPU={jobs}', f'SYSCTL_HW_LOGICALCPU={jobs}',
         f'LD_KERNEL_LIBS={fakeroot / "usr/local/lib/kernel/libcc_kext.a"}',
-        f'LD_KERNEL_ARCHIVES=-L{fakeroot / "usr/local/lib/kernel"} -lfirehose_kernel',
+        f'LD_KERNEL_ARCHIVES=-L{fakeroot / "usr/local/lib/kernel"} -lfirehose_kernel -lliuqin_bootstrap_stubs',
         f'OBJROOT={objroot}', f'SYMROOT={symroot}', f'DSTROOT={dstroot}',
     ]
     run(cmd, env=env)
