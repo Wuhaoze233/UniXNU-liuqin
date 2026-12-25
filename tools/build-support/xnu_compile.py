@@ -545,16 +545,42 @@ def fetch_driver_deps(work_dir: Path) -> dict[str, Path]:
 
 
 def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> Path:
+    klock = tomllib.loads(KERNEL_LOCK.read_text(encoding='utf-8'))['xnu']
     env = build_env(work_dir, toolchain, jobs)
     xnu_work = work_dir / 'xnu-work'
     fakeroot = work_dir / 'fakeroot'
-    mach_dir = work_dir / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837'
+    objroot = work_dir / 'build/xnu/ios-obj'
+    symroot = work_dir / 'build/xnu/ios-sym'
+    dstroot = work_dir / 'build/xnu/ios-dst'
+    mach_dir = objroot / 'DEVELOPMENT_ARM64_BCM2837'
     c_rec_path = mach_dir / 'bsd/DEVELOPMENT/bsd_init.o.json'
     cxx_rec_path = mach_dir / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
     if not c_rec_path.is_file() or not cxx_rec_path.is_file():
         raise FileNotFoundError(
             f'Missing XNU compile records under {mach_dir}; run "tools/build kernel" first'
         )
+    export_hdrs = objroot / 'EXPORT_HDRS'
+    kasan_denylist = objroot / 'san/kasan-denylist-arm64'
+    if not (export_hdrs / 'libsa/string.h').is_file() or not kasan_denylist.is_file():
+        print('Regenerating XNU EXPORT_HDRS and san denylist for cached prebuilt kernel...', flush=True)
+        (export_hdrs / 'libsa').mkdir(parents=True, exist_ok=True)
+        mem_bytes = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
+        run([
+            'make', '-C', xnu_work, 'exporthdrs',
+            'SDKROOT=iphoneos',
+            'ARCH_CONFIGS=ARM64',
+            'MACHINE_CONFIGS=BCM2837',
+            'KERNEL_CONFIGS=DEVELOPMENT',
+            'ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e',
+            'DEPLOYMENT_TARGET_FLAGS=-miphoneos-version-min=27.0 -DXNU_TARGET_OS_OSX',
+            'RC_DARWIN_KERNEL_VERSION=25.5.0',
+            f'RC_ProjectSourceVersion={klock["version"].removeprefix("xnu-")}',
+            f'MAKEJOBS=-j{jobs}',
+            'TIGHTBEAMC=tightbeamc-not-supported', 'BUILD_DSYM=0',
+            f'MEMORY_SIZE={mem_bytes}',
+            f'SYSCTL_HW_PHYSICALCPU={jobs}', f'SYSCTL_HW_LOGICALCPU={jobs}',
+            f'OBJROOT={objroot}', f'SYMROOT={symroot}', f'DSTROOT={dstroot}',
+        ], env=env)
     c_rec = load_compile_record(c_rec_path)
     cxx_rec = load_compile_record(cxx_rec_path)
     deps = fetch_driver_deps(work_dir)
@@ -614,35 +640,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         shutil.copy2(h, net_dst / h.name)
     shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', net_inc / 'TargetConditionals.h')
 
-    xnu_san_inc = work_dir / 'build/drivers/xnu-san-include'
-    san_dst = xnu_san_inc / 'san'
-    san_dst.mkdir(parents=True, exist_ok=True)
-    for sub in ('memory', 'coverage'):
-        src_sub = xnu_work / 'san' / sub
-        if src_sub.is_dir():
-            for h in src_sub.glob('*.h'):
-                shutil.copy2(h, san_dst / h.name)
-
-    kfw_private = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders'
     kfw_headers = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
-    xnu_fallback_includes = [
-        xnu_work / 'iokit',
-        xnu_work / 'osfmk',
-        xnu_work / 'bsd',
-        xnu_work / 'libkern',
-        xnu_work / 'pexpert',
-        xnu_work / 'security',
-        xnu_san_inc,
-        mach_dir / 'osfmk',
-        mach_dir / 'bsd',
-        mach_dir / 'iokit',
-        mach_dir / 'libkern',
-        mach_dir / 'pexpert',
-        kfw_private,
-        kfw_headers,
-        fakeroot / 'usr/local/include/kernel',
-        fakeroot / 'usr/local/include',
-    ]
     failures: list[str] = []
 
     def compile_archive(
@@ -658,9 +656,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         inc_flags: list[str] = []
         for d in include_dirs:
             inc_flags += ['-I', str(d)]
-        inc_flags += ['-I', str(xnu_work / 'osfmk')]
-        for d in xnu_fallback_includes:
-            inc_flags += ['-idirafter', str(d)]
+        inc_flags += ['-I', str(xnu_work / 'osfmk'), '-idirafter', str(kfw_headers)]
         prep_flags: list[str] = []
         for d in (prepend_includes or []):
             prep_flags += ['-I', str(d)]
