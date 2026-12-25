@@ -36,3 +36,4 @@ libdispatch = { url = "https://github.com/apple-oss-distributions/libdispatch.gi
 AvailabilityVersions = { url = "https://github.com/apple-oss-distributions/AvailabilityVersions.git", ref = "AvailabilityVersions-157.2", commit = "149b1777f3e8c2133042d8e188f72e3adf6a7110" }
 libpthread = { url = "https://github.com/apple-oss-distributions/libpthread.git", ref = "libpthread-539.100.4", commit = "1f4f5265b319111142f1bf3a27d4484ef5a98314" }
 IONetworkingFamily = { url = "https://github.com/apple-oss-distributions/IONetworkingFamily.git", ref = "IONetworkingFamily-188", commit = "bb910e2b458939f6b1f53c0fa6907f258b431ea4" }
+IOGraphics = { url = "https://github.com/apple-oss-distributions/IOGraphics.git", ref = "IOGraphics-600", commit = "76285384ff0ce63965a21b8023bf6d7e447fcc19" }

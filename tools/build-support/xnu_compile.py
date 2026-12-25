@@ -264,7 +264,7 @@ def prepare_xnu_and_fakeroot(work_dir: Path, env: dict[str, str], jobs: int) -> 
     rewrite_xnu_for_linux(xnu_work, fakeroot)
 
     # 4. Fetch Apple OSS header repos & stage AvailabilityVersions, libplatform, libdispatch
-    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'IOHIDFamily', 'IOStorageFamily', 'IONetworkingFamily'):
+    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'IOHIDFamily', 'IOStorageFamily', 'IONetworkingFamily', 'IOGraphics'):
         entry = alock[name]
         fetch_pinned(src_dir / name, entry['url'], entry['commit'])
 
@@ -547,10 +547,15 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
     lipo_bin = toolchain / 'CommandLineTools/usr/bin/lipo'
     nm_bin = toolchain / 'CommandLineTools/usr/bin/nm'
 
-    # Stage IOHIDFamily and IONetworkingFamily source headers (ABI-checked by KeyboardCover.cpp and LiuqinIdentityEthernet.cpp).
+    # Stage IOHIDFamily, IOGraphics, and IONetworkingFamily headers (ABI-checked by KeyboardCover.cpp and LiuqinIdentityEthernet.cpp).
     hid_src = work_dir / 'sources/IOHIDFamily'
+    gfx_src = work_dir / 'sources/IOGraphics'
     hid_inc = work_dir / 'build/drivers/hid-include'
-    for src_sub, rel_dst in ((hid_src / 'IOHIDFamily', 'IOKit/hid'), (hid_src / 'IOHIDSystem/IOKit/hidsystem', 'IOKit/hidsystem')):
+    for src_sub, rel_dst in (
+        (hid_src / 'IOHIDFamily', 'IOKit/hid'),
+        (hid_src / 'IOHIDSystem/IOKit/hidsystem', 'IOKit/hidsystem'),
+        (gfx_src / 'IOGraphicsFamily/IOKit/graphics', 'IOKit/graphics'),
+    ):
         dst_sub = hid_inc / rel_dst
         dst_sub.mkdir(parents=True, exist_ok=True)
         for h in src_sub.glob('*.h'):
