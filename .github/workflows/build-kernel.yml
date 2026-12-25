@@ -78,48 +78,58 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h /
-      - name: Restore ccache for arm64e XNU & driver compilation
-        id: ccache-restore
+      - name: Restore prebuilt arm64e XNU kernel and headers cache
+        id: xnu-cache
         uses: actions/cache/restore@v4
         with:
-          path: .ccache-arm64e
-          key: liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-${{ github.sha }}
-          restore-keys: |
-            liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-
-            liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-
+          path: .xnu-prebuilt-cache
+          key: liuqin-xnu-prebuilt-v1-${{ steps.pin.outputs.tag }}-${{ hashFiles('pins/kernel.lock.toml', 'kernel/patches/xnu-12377.121.6/series') }}
       - name: Cross-compile XNU 12377.121.6 (arm64e) and liuqin C/C++ drivers
         env:
           IMAGE: ${{ steps.pin.outputs.image }}
         run: |
-          mkdir -p .ccache-arm64e out/kernel /tmp/liuqin-xnu-work
+          mkdir -p .xnu-prebuilt-cache out/kernel /tmp/liuqin-xnu-work
+          if [ -d .xnu-prebuilt-cache/fakeroot ] && [ -d .xnu-prebuilt-cache/ios-obj ]; then
+            echo "Restoring prebuilt arm64e XNU kernel, headers, and compile records from cache..."
+            mkdir -p /tmp/liuqin-xnu-work/build/xnu
+            cp -a .xnu-prebuilt-cache/fakeroot /tmp/liuqin-xnu-work/fakeroot
+            cp -a .xnu-prebuilt-cache/ios-obj /tmp/liuqin-xnu-work/build/xnu/ios-obj
+          fi
           docker pull "$IMAGE"
           docker run --rm \
             -v "$PWD:/workspace" \
-            -v "$PWD/.ccache-arm64e:/ccache" \
             -v "/tmp/liuqin-xnu-work:/work" \
             -w /workspace \
-            -e CCACHE_DIR=/ccache \
-            -e CCACHE_MAXSIZE=4G \
-            -e CCACHE_BASEDIR=/work \
             "$IMAGE" \
             bash -lc '
               set -euo pipefail
-              ccache -z || true
-              trap "ccache -s || true; chmod -R a+rX /ccache /workspace/out/kernel 2>/dev/null || true" EXIT
+              snapshot_cache() {
+                if [ -f /work/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/.liuqin-kernel-sha256 ] && [ ! -f /workspace/.xnu-prebuilt-cache/.populated ]; then
+                  echo "Snapshotting stripped prebuilt XNU cache for fast future driver builds..."
+                  rm -rf /workspace/.xnu-prebuilt-cache/*
+                  cp -a /work/fakeroot /workspace/.xnu-prebuilt-cache/fakeroot
+                  mkdir -p /workspace/.xnu-prebuilt-cache/ios-obj
+                  cp -a /work/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837 /workspace/.xnu-prebuilt-cache/ios-obj/DEVELOPMENT_ARM64_BCM2837
+                  find /workspace/.xnu-prebuilt-cache/ios-obj -type f \( -name "*.o" -o -name "*.cpo" -o -name "*.d" -o -name "*.noctf" -o -name "*.o.tmp" \) -delete
+                  touch /workspace/.xnu-prebuilt-cache/.populated
+                  du -sh /workspace/.xnu-prebuilt-cache
+                fi
+                chmod -R a+rX /workspace/.xnu-prebuilt-cache /workspace/out/kernel 2>/dev/null || true
+              }
+              trap snapshot_cache EXIT
               python3 tools/build-support/xnu_compile.py all \
                 --work-dir /work \
                 --out-dir /workspace/out/kernel \
                 -j "$(nproc)"
-              ccache -s || true
               sha256sum /workspace/out/kernel/* > /workspace/out/kernel/SHA256SUMS.txt
               cat /workspace/out/kernel/SHA256SUMS.txt
             '
-      - name: Save ccache for arm64e XNU & driver compilation
-        if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+      - name: Save prebuilt arm64e XNU kernel and headers cache
+        if: always() && steps.xnu-cache.outputs.cache-hit != 'true' && hashFiles('.xnu-prebuilt-cache/.populated') != ''
         uses: actions/cache/save@v4
         with:
-          path: .ccache-arm64e
-          key: liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-${{ github.sha }}
+          path: .xnu-prebuilt-cache
+          key: liuqin-xnu-prebuilt-v1-${{ steps.pin.outputs.tag }}-${{ hashFiles('pins/kernel.lock.toml', 'kernel/patches/xnu-12377.121.6/series') }}
       - uses: actions/upload-artifact@v4
         with:
           name: liuqin-kernel-and-drivers-arm64e

@@ -264,7 +264,7 @@ def prepare_xnu_and_fakeroot(work_dir: Path, env: dict[str, str], jobs: int) -> 
     rewrite_xnu_for_linux(xnu_work, fakeroot)
 
     # 4. Fetch Apple OSS header repos & stage AvailabilityVersions, libplatform, libdispatch
-    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'IOHIDFamily', 'IOStorageFamily', 'IONetworkingFamily', 'IOGraphics'):
+    for name in ('AvailabilityVersions', 'libplatform', 'libdispatch', 'libpthread', 'IOHIDFamily', 'IOStorageFamily', 'IONetworkingFamily', 'IOGraphics'):
         entry = alock[name]
         fetch_pinned(src_dir / name, entry['url'], entry['commit'])
 
@@ -425,48 +425,60 @@ def build_kernel(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> P
     objroot = work_dir / 'build/xnu/ios-obj'
     symroot = work_dir / 'build/xnu/ios-sym'
     dstroot = work_dir / 'build/xnu/ios-dst'
-    mem_bytes = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
+    mach_dir = objroot / 'DEVELOPMENT_ARM64_BCM2837'
     extra_cflags = (
         '-Wno-reserved-identifier -Wno-pre-c11-compat -Wno-missing-designated-field-initializers '
         '-Wno-suggest-override -Wno-unnecessary-virtual-specifier -Wno-suggest-destructor-override '
         '-Wno-ms-bitfield-padding -DXNU_NATIVE_PAN=1 -DXNU_BOOT_PROGRESS=0'
     )
-    cmd = [
-        'make', '-C', xnu_work, 'build',
-        'SDKROOT=iphoneos',
-        'ARCH_CONFIGS=ARM64',
-        'MACHINE_CONFIGS=BCM2837',
-        'KERNEL_CONFIGS=DEVELOPMENT',
-        'ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e',
-        'LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY',
-        'ARM64_LINK_ADDR=0xfffffff007004000',
-        'ARM64_PLKSEG_ADDR=0xfffffff004004000',
-        'DEPLOYMENT_TARGET_FLAGS=-miphoneos-version-min=27.0 -DXNU_TARGET_OS_OSX',
-        'DEPLOYMENT_LINKER_FLAGS=-Wl,-ios_version_min,27.0',
-        'RC_DARWIN_KERNEL_VERSION=25.5.0',
-        f'RC_ProjectSourceVersion={klock["version"].removeprefix("xnu-")}',
-        'BUILD_LTO=0', 'BOUND_CHECKS=0', 'BUILD_WERROR=0',
-        f'MAKEJOBS=-j{jobs}',
-        f'CFLAGS_EXTRA={extra_cflags}',
-        'XNU_KERNEL_CHAINED_FIXUPS=1',
-        'copyio.o_CFLAGS_ADD=-march=armv8.1-a',
-        'pcb.o_CFLAGS_ADD=-march=armv8.1-a',
-        'platform_tests.o_CFLAGS_ADD=-march=armv8.1-a',
-        'TIGHTBEAMC=tightbeamc-not-supported', 'BUILD_DSYM=0',
-        f'MEMORY_SIZE={mem_bytes}',
-        f'SYSCTL_HW_PHYSICALCPU={jobs}', f'SYSCTL_HW_LOGICALCPU={jobs}',
-        f'LD_KERNEL_LIBS={fakeroot / "usr/local/lib/kernel/libcc_kext.a"}',
-        f'LD_KERNEL_ARCHIVES=-L{fakeroot / "usr/local/lib/kernel"} -lfirehose_kernel -lliuqin_bootstrap_stubs',
-        f'OBJROOT={objroot}', f'SYMROOT={symroot}', f'DSTROOT={dstroot}',
-    ]
-    run(cmd, env=env)
-
-    mach_dir = objroot / 'DEVELOPMENT_ARM64_BCM2837'
+    patch_stamp = (xnu_work / '.liuqin-patches-sha256').read_text(encoding='utf-8').strip()
+    kernel_stamp = hashlib.sha256(
+        (patch_stamp + '|' + ARM64E_EXTRA_FLAGS + '|' + extra_cflags).encode()
+    ).hexdigest()
+    kernel_stamp_file = mach_dir / '.liuqin-kernel-sha256'
     kernel_bin = mach_dir / 'mach.development.bcm2837.unstripped'
-    if not kernel_bin.is_file():
-        kernel_bin = mach_dir / 'mach.development.bcm2837'
-    if not kernel_bin.is_file():
-        raise FileNotFoundError(f'Built XNU kernel Mach-O not found under {mach_dir}')
+    c_rec_path = mach_dir / 'bsd/DEVELOPMENT/bsd_init.o.json'
+    cxx_rec_path = mach_dir / 'iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
+
+    if (kernel_bin.is_file() and c_rec_path.is_file() and cxx_rec_path.is_file() and
+            kernel_stamp_file.is_file() and kernel_stamp_file.read_text(encoding='utf-8').strip() == kernel_stamp):
+        print(f'CACHE HIT: reusing prebuilt arm64e XNU kernel ({kernel_bin})', flush=True)
+    else:
+        mem_bytes = os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
+        cmd = [
+            'make', '-C', xnu_work, 'build',
+            'SDKROOT=iphoneos',
+            'ARCH_CONFIGS=ARM64',
+            'MACHINE_CONFIGS=BCM2837',
+            'KERNEL_CONFIGS=DEVELOPMENT',
+            'ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG=arm64e',
+            'LARGE_MEMORY_DEFINE=-UARM_LARGE_MEMORY',
+            'ARM64_LINK_ADDR=0xfffffff007004000',
+            'ARM64_PLKSEG_ADDR=0xfffffff004004000',
+            'DEPLOYMENT_TARGET_FLAGS=-miphoneos-version-min=27.0 -DXNU_TARGET_OS_OSX',
+            'DEPLOYMENT_LINKER_FLAGS=-Wl,-ios_version_min,27.0',
+            'RC_DARWIN_KERNEL_VERSION=25.5.0',
+            f'RC_ProjectSourceVersion={klock["version"].removeprefix("xnu-")}',
+            'BUILD_LTO=0', 'BOUND_CHECKS=0', 'BUILD_WERROR=0',
+            f'MAKEJOBS=-j{jobs}',
+            f'CFLAGS_EXTRA={extra_cflags}',
+            'XNU_KERNEL_CHAINED_FIXUPS=1',
+            'copyio.o_CFLAGS_ADD=-march=armv8.1-a',
+            'pcb.o_CFLAGS_ADD=-march=armv8.1-a',
+            'platform_tests.o_CFLAGS_ADD=-march=armv8.1-a',
+            'TIGHTBEAMC=tightbeamc-not-supported', 'BUILD_DSYM=0',
+            f'MEMORY_SIZE={mem_bytes}',
+            f'SYSCTL_HW_PHYSICALCPU={jobs}', f'SYSCTL_HW_LOGICALCPU={jobs}',
+            f'LD_KERNEL_LIBS={fakeroot / "usr/local/lib/kernel/libcc_kext.a"}',
+            f'LD_KERNEL_ARCHIVES=-L{fakeroot / "usr/local/lib/kernel"} -lfirehose_kernel -lliuqin_bootstrap_stubs',
+            f'OBJROOT={objroot}', f'SYMROOT={symroot}', f'DSTROOT={dstroot}',
+        ]
+        run(cmd, env=env)
+        if not kernel_bin.is_file():
+            kernel_bin = mach_dir / 'mach.development.bcm2837'
+        if not kernel_bin.is_file():
+            raise FileNotFoundError(f'Built XNU kernel Mach-O not found under {mach_dir}')
+        kernel_stamp_file.write_text(kernel_stamp + '\n', encoding='utf-8')
 
     out_dir.mkdir(parents=True, exist_ok=True)
     out_kernel = out_dir / 'kernel.development.arm64e'
@@ -580,12 +592,13 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             '-I', xnu_work / 'iokit',
             '-I', xnu_work / 'osfmk',
             '-I', xnu_work / 'bsd',
+            '-I', work_dir / 'sources/libpthread/include',
             '-I', mach_dir / 'bsd',
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/PrivateHeaders',
             '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/Headers',
             '-isysroot', fakeroot,
             '-x', 'c++', '-std=gnu++2b',
-            '-D__IIG=1', '-DDRIVERKIT_PRIVATE=1',
+            '-D__IIG=1', '-DDRIVERKIT=1', '-DDRIVERKIT_PRIVATE=1', '-DPLATFORM_DriverKit=1',
         ], env=env)
 
     net_src = work_dir / 'sources/IONetworkingFamily'

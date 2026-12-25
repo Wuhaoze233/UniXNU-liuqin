@@ -18,7 +18,8 @@ int liuqin_wifi_firmware_read(const char *name, uint8_t **data, size_t *size) {
     *data = NULL;
     *size = 0;
     if (strcmp(name, "amss.bin") && strcmp(name, "m3.bin") &&
-        strcmp(name, "board-2.bin") && strcmp(name, "regdb.bin") &&
+        strcmp(name, "board-2.bin") && strcmp(name, "bd_m81gf.elf") &&
+        strcmp(name, "regdb.bin") && strcmp(name, "wlan_mac.bin") &&
         strcmp(name, "join.txt")) {
         return ENOENT;
     }
