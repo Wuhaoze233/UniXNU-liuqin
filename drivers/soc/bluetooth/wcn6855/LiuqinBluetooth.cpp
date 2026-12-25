@@ -688,6 +688,7 @@ void btWorker(void *, wait_result_t) {
     struct qbt_platform ops = {
         nullptr, btAlloc, btFree, nowNs, writeUart, drained, setRate, setFlow,
         clockVote, pump, waitUntil, nativeRx, firmwareGet, firmwarePut, btLog,
+        nullptr,
     };
     gBt->core = qbt_create(&ops);
     if (!gBt->core) {
