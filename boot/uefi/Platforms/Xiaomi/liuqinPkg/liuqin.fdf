@@ -51,6 +51,7 @@ READ_LOCK_STATUS   = TRUE
   # UniXNU application & protocol driver
   INF UniXNUPkg/Application/UniXNU/UniXNU.inf
   INF UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
+  INF UniXNUPkg/Driver/LiuqinBootGuardDxe/LiuqinBootGuardDxe.inf
 
   # IORT DT
   INF QcomPkg/Drivers/IortDtDxe/IortDtDxe.inf

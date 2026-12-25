@@ -1,0 +1,46 @@
+## @file
+#  Stage 0 Multi-Boot Guard DXE Driver for Xiaomi Pad 6 Pro (liuqin, SM8475).
+#
+#  Installs a UNIXNU_MENU_PLUGIN_PROTOCOL instance exposing the persistent
+#  dual-copy 'LQBG' NVRAM 3-strike boot guard, touch + volume-key 4-target
+#  selector, and Safe Mode / Verbose / platform-sleep / touch-fw controls.
+#
+#  Copyright (c) 2026, UniXNU contributors. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010019
+  BASE_NAME      = LiuqinBootGuardDxe
+  FILE_GUID      = 7A4E9C12-5D3B-48F1-A62E-8C19B40D73E5
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 0.1
+  ENTRY_POINT    = LiuqinBootGuardDxeEntryPoint
+
+[Sources]
+  LiuqinBootGuardDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  UniXNUPkg/UniXNUPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiRuntimeServicesTableLib
+
+[Protocols]
+  gUniXNUMenuPluginProtocolGuid     ## PRODUCES
+  gEfiAbsolutePointerProtocolGuid   ## SOMETIMES_CONSUMES
+
+[BuildOptions]
+  GCC:*_*_*_CC_FLAGS    = -DLIUQIN_BOOT_GUARD_EDK2
+  *_CLANGPDB_*_CC_FLAGS = -DLIUQIN_BOOT_GUARD_EDK2
+
+[Depex]
+  TRUE

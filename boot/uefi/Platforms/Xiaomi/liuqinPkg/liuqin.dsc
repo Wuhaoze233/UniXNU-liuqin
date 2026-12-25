@@ -73,4 +73,5 @@
   UniXNUPkg/Application/UniXNU/UniXNU.inf
   UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
   UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
+  UniXNUPkg/Driver/LiuqinBootGuardDxe/LiuqinBootGuardDxe.inf
   DarwinBootPkg/Driver/DarwinBoot.inf

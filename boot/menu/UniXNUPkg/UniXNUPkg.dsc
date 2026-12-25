@@ -54,6 +54,7 @@
   UniXNUPkg/Application/UniXNU/UniXNU.inf
   UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
   UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
+  UniXNUPkg/Driver/LiuqinBootGuardDxe/LiuqinBootGuardDxe.inf
   UniXNUPkg/Test/HelloPayload/HelloPayload.inf
   UniXNUPkg/Test/SampleDriver/SampleDriver.inf
   UniXNUPkg/Test/XnuTest/XnuTest.inf
