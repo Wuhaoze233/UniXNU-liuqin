@@ -76,10 +76,69 @@ static void test_coordinate_transform() {
     assert(!out[3].active);
 }
 
+static void test_smart_pen_2() {
+    uint8_t frame[kLiuqinTouchFrameBytes] = {};
+    LiuqinPenSample pen = {};
+
+    // format_id == 0xff (pen absent) or short buffer -> false.
+    frame[kLiuqinTouchPointBytes] = 0xffu;
+    assert(!liuqinDecodePenFrame(frame, sizeof frame, pen));
+    assert(!liuqinDecodePenFrame(frame, kLiuqinTouchPointBytes, pen));
+
+    // Active stroke at landscape (1440, 900) <-> px=(1799-900)*10=8990, py=14400.
+    // Pressure=2048, portrait tiltX=+25, portrait tiltY=-30, hover=1, btn1+btn2=3, battery=87%.
+    uint8_t *p = frame + kLiuqinTouchPointBytes;
+    p[0] = 0x01u;
+    p[1] = static_cast<uint8_t>(8990u >> 8);
+    p[2] = static_cast<uint8_t>(8990u & 0xffu);
+    p[3] = static_cast<uint8_t>(14400u >> 8);
+    p[4] = static_cast<uint8_t>(14400u & 0xffu);
+    p[5] = static_cast<uint8_t>(2048u >> 8);
+    p[6] = static_cast<uint8_t>(2048u & 0xffu);
+    p[7] = static_cast<uint8_t>(static_cast<int8_t>(25));
+    p[8] = static_cast<uint8_t>(static_cast<int8_t>(-30));
+    p[9] = 0u; p[10] = 1u;
+    p[11] = 0x03u;
+    p[12] = 87u;
+    assert(liuqinDecodePenFrame(frame, sizeof frame, pen));
+    assert(pen.inRange && pen.tipDown);
+    assert(pen.x == 1440u && pen.y == 900u && pen.pressure == 2048u);
+    assert(pen.tiltX == -30 && pen.tiltY == -25);
+    assert(pen.buttons == 0x03u && pen.battery == 87u);
+
+    uint8_t hid[kLiuqinPenReportBytes] = {};
+    liuqinBuildPenHidReport(pen, hid);
+    assert(hid[0] == kLiuqinPenReportId);
+    assert(hid[1] == 0x0fu); // Tip | Barrel | Eraser | InRange
+    assert((static_cast<uint16_t>(hid[2]) | (static_cast<uint16_t>(hid[3]) << 8)) == 1440u);
+    assert((static_cast<uint16_t>(hid[4]) | (static_cast<uint16_t>(hid[5]) << 8)) == 900u);
+    assert((static_cast<uint16_t>(hid[6]) | (static_cast<uint16_t>(hid[7]) << 8)) == 2048u);
+    assert(static_cast<int8_t>(hid[8]) == -30 && static_cast<int8_t>(hid[9]) == -25);
+
+    // Hover-only (pressure=0, distance=1) + excessive tilt/pressure clamping.
+    p[5] = 0u; p[6] = 0u;
+    p[7] = static_cast<uint8_t>(static_cast<int8_t>(-90));
+    p[8] = static_cast<uint8_t>(static_cast<int8_t>(90));
+    p[10] = 1u;
+    p[11] = 0x01u;
+    assert(liuqinDecodePenFrame(frame, sizeof frame, pen));
+    assert(pen.inRange && !pen.tipDown && pen.pressure == 0u);
+    assert(pen.tiltX == 60 && pen.tiltY == 60);
+    liuqinBuildPenHidReport(pen, hid);
+    assert(hid[1] == 0x0au); // Barrel | InRange (no Tip)
+
+    // Out-of-range report clears flags, pressure, and tilt.
+    LiuqinPenSample lifted = {};
+    lifted.x = 1440u; lifted.y = 900u; lifted.pressure = 500u; lifted.tiltX = 10; lifted.inRange = false;
+    liuqinBuildPenHidReport(lifted, hid);
+    assert(hid[0] == kLiuqinPenReportId && hid[1] == 0u && hid[6] == 0u && hid[7] == 0u && hid[8] == 0u && hid[9] == 0u);
+}
+
 int main() {
     test_firmware_selection();
     test_coordinate_transform();
-    std::puts("PASS: NT36532 CSOT/Tianma dual-panel selection + 10-point landscape transform");
+    test_smart_pen_2();
+    std::puts("PASS: NT36532 CSOT/Tianma dual-panel selection + 10-point landscape + Xiaomi Smart Pen 2 HID");
     return 0;
 }
 '''

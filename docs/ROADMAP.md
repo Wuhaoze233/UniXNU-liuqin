@@ -13,10 +13,10 @@
   - [ ] 待平板解锁 BL 后完成首次纯内存 `fastboot boot` 基线复现
 - **Phase 1（核心联网与交互可用 — 进行中）**：
   - [x] **磁吸键盘盖 WN8030（I2C13）驱动根因修复 + C11 ASAN/UBSAN 测试**：补齐 Linux `geni_se_init` 完整初始化、DFS 关闭回退 19.2 MHz XO、`I2C_BUS_CLEAR`/`I2C_STOP_ON_BUS` 总线释放、25 ms 唤醒重试与 100 ms/500 ms 复位恢复，以及 68 字节多报告流解析器（待解锁后上机实测）
-  - [x] **NT36532 华星/天马双面板支持 + C++17 ASAN/UBSAN 测试**：`touch-fw=0|1` 双固件选择、弱符号回退与 10 点横屏坐标解码（待解锁后上机实测；下一步补全原生多点触控与小米灵感触控笔 2）
+  - [x] **NT36532 华星/天马双面板 + 小米灵感触控笔 2 支持 + C++17 ASAN/UBSAN 测试**：`touch-fw=0|1` 双固件选择、弱符号回退、10 点横屏坐标解码，以及 79 字节 SPI4 触控笔帧（4096 级压感、±60° 横屏倾角旋转、悬停、双侧键、硬件防误触与 Report ID `0x1c` USB HID Pen 描述符；待解锁后上机实测）
   - [x] **原生 macOS 27.3 (`26C5035r`) Apple80211 / `airportd` WCN6855 Wi-Fi + C11 ASAN/UBSAN 测试**：`IOClassNameOverride="IO80211Controller"`、`IFNET_SUBFAMILY_WIFI`、完整 `SIOCGA80211`/`SIOCSA80211` 与 `kev_post_msg` 事件、`bpf_tap_in()` 解决 60 s DHCP/ARP 卡死、硬件 RX/TX 校验和卸载、15 s 建链静默防掉线扫描策略与 4 MiB RX/DMA 缓冲池（待解锁后上机实测 `ath11k` 吞吐）
-  - [ ] 蓝牙配对与重启持久化（键鼠、耳机）
-  - [ ] 磁吸键盘盖原生触控板三/四指手势 + 自动屏幕软键盘（OSK）+ 小米灵感触控笔 2
+  - [x] **WCN6855 蓝牙配对重启持久化根因修复 + C11 ASAN/UBSAN 测试**：移除会随每次重启漂移的 `/chosen/random-seed` 哈希，改为按出厂 `bt_mac.bin`/`bd_addr.bin` → `wlan_mac.bin+1` → `/chosen/unique-chip-id` → `/chosen/machine-signature` → 固定板级回退顺序解析永久 `BD_ADDR`（待解锁后上机实测键鼠/耳机配对重连）
+  - [ ] 磁吸键盘盖原生触控板三/四指手势 + 自动屏幕软键盘（OSK）
 - **Phase 2（音频、电源、温控与深度休眠）**：
   - 4× CS35L41 扬声器（出厂校准 + 0 dB 安全增益）+ WCD9380 麦克风（ADSP AudioReach + 19.2 MHz RT 缓冲修复）
   - ADSP PAS1 (`0x9fd00000`) + PMIC GLINK 电池/充电/低电量模式 + SM8475 CPU DVFS/温控 + 开机首分钟 CPU 负载治理

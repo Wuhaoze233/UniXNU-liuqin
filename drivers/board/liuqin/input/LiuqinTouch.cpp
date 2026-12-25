@@ -28,9 +28,10 @@ struct Touch {
     nvt_fw fw = {};
     volatile unsigned pending = 0;
     volatile unsigned irqs = 0;
-    unsigned frames=0, errors=0, activeContacts=0;
-    uint16_t lastX=0, lastY=0;
-    bool down=false;
+    unsigned frames=0, errors=0, activeContacts=0, penFrames=0;
+    uint16_t lastX=0, lastY=0, lastPenX=0, lastPenY=0, lastPenPressure=0;
+    uint8_t penBattery=0;
+    bool down=false, penInRange=false;
 };
 Touch *touch;
 uint32_t rd(void *p, uint32_t r) {return lqRead(reinterpret_cast<uintptr_t>(p),r);}
@@ -159,9 +160,41 @@ bool setup() {
     return true;
 }
 void frame() {
-    uint8_t data[65]={};
+    uint8_t data[kLiuqinTouchFrameBytes]={};
     if (nvt_read(&touch->chip,touch->chip.map->event_buf,data,sizeof(data))) {++touch->errors;return;}
     ++touch->frames;
+
+    LiuqinPenSample pen = {};
+    if (liuqinDecodePenFrame(data, sizeof(data), pen)) {
+        // Hardware palm rejection: lift any active finger contact before delivering pen events.
+        if (touch->down) {
+            uint8_t lift[]={0x1b,0,uint8_t(touch->lastX),uint8_t(touch->lastX>>8),uint8_t(touch->lastY),uint8_t(touch->lastY>>8)};
+            sheng_keyboard_cover_input(liuqin_touch_hid(),lift,sizeof(lift));
+            touch->down=false;
+            touch->activeContacts=0;
+        }
+        uint8_t penReport[kLiuqinPenReportBytes]={};
+        liuqinBuildPenHidReport(pen, penReport);
+        sheng_keyboard_cover_input(liuqin_touch_hid(), penReport, sizeof(penReport));
+        touch->penInRange=true;
+        ++touch->penFrames;
+        touch->lastPenX=pen.x;
+        touch->lastPenY=pen.y;
+        touch->lastPenPressure=pen.pressure;
+        if (pen.battery) touch->penBattery=pen.battery;
+        return;
+    }
+    if (touch->penInRange) {
+        LiuqinPenSample outOfRange = {};
+        outOfRange.x = touch->lastPenX;
+        outOfRange.y = touch->lastPenY;
+        uint8_t penReport[kLiuqinPenReportBytes]={};
+        liuqinBuildPenHidReport(outOfRange, penReport);
+        sheng_keyboard_cover_input(liuqin_touch_hid(), penReport, sizeof(penReport));
+        touch->penInRange=false;
+        touch->lastPenPressure=0;
+    }
+
     LiuqinTouchContact contacts[kLiuqinTouchMaxContacts];
     const unsigned count = liuqinDecodeTouchFrame(data, contacts);
     touch->activeContacts = count;
@@ -176,7 +209,7 @@ void frame() {
 }
 void worker(void *,wait_result_t) {
     if (!setup()) {printf("LQ103 TOUCH setup failed\n");thread_terminate(current_thread());return;}
-    printf("LQ103 TOUCH ready spi=0x990000 irq=21\n");
+    printf("LQ103 TOUCH ready spi=0x990000 irq=21 pen=1\n");
     unsigned ticks=0;
     for (;;) {
         uint64_t deadline;clock_interval_to_deadline(100,NSEC_PER_MSEC,&deadline);
@@ -184,8 +217,8 @@ void worker(void *,wait_result_t) {
         if (!__atomic_load_n(&touch->pending,__ATOMIC_ACQUIRE)) thread_block(THREAD_CONTINUE_NULL);
         else clear_wait(current_thread(),THREAD_AWAKENED);
         if (__atomic_exchange_n(&touch->pending,0,__ATOMIC_ACQ_REL)) frame();
-        if(++ticks%50==0)printf("LQ103 TOUCH STAT irq=%u frames=%u errors=%u contacts=%u pin=%u cfg=%x hid=%d/%d/%d last=%x xy=%u/%u down=%u\n",
-            touch->irqs,touch->frames,touch->errors,touch->activeContacts,touch->irq.level(),lqRead(touch->irq.va,8),
+        if(++ticks%50==0)printf("LQ103 TOUCH STAT irq=%u frames=%u errors=%u contacts=%u pen=%u bat=%u pin=%u cfg=%x hid=%d/%d/%d last=%x xy=%u/%u down=%u\n",
+            touch->irqs,touch->frames,touch->errors,touch->activeContacts,touch->penFrames,touch->penBattery,touch->irq.level(),lqRead(touch->irq.va,8),
             native_keyboard_hid_stats[0],native_keyboard_hid_stats[1],native_keyboard_hid_stats[2],
             native_keyboard_hid_stats[5],touch->lastX,touch->lastY,touch->down);
     }
