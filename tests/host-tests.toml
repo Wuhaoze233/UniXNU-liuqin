@@ -44,3 +44,15 @@ cmd = ["python3", "tests/wifi/test_apple80211_and_scan.py"]
 [[test]]
 name = "bluetooth-bd-addr-persistence"
 cmd = ["python3", "tests/bluetooth/test_bd_addr_persistence.py"]
+
+[[test]]
+name = "input-wn8030-trackpad-osk"
+cmd = ["python3", "tests/input/test_wn8030_trackpad.py"]
+
+[[test]]
+name = "audio-sm8475-adsp"
+cmd = ["python3", "tests/audio/test_adsp_audio.py"]
+
+[[test]]
+name = "power-sm8475-pmic-glink-sleep"
+cmd = ["python3", "tests/power/test_pmic_glink_and_sleep.py"]

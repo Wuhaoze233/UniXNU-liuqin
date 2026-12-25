@@ -773,6 +773,30 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         ],
     ))
 
+    # 4. Phase 2 SM8475 ADSP AudioReach + 4x CS35L41 Quad Speakers + WCD9380 Mic
+    manifest.append(compile_archive(
+        'libLiuqinAudio.a',
+        sources=[
+            ROOT / 'drivers/soc/audio/sm8475/LiuqinAudioReach.c',
+            ROOT / 'drivers/soc/audio/sm8475/LiuqinAudioDriver.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/audio/sm8475',
+        ],
+    ))
+
+    # 5. Phase 2 SM8475 ADSP PAS1 + PMIC GLINK Battery/Charging + DVFS + platform-sleep=1
+    manifest.append(compile_archive(
+        'libLiuqinPower.a',
+        sources=[
+            ROOT / 'drivers/soc/power/sm8475/LiuqinPmicGlink.c',
+            ROOT / 'drivers/soc/power/sm8475/LiuqinPowerManager.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/power/sm8475',
+        ],
+    ))
+
     if failures:
         raise RuntimeError(f'{len(failures)} driver translation unit(s) failed to compile (see errors above)')
 
