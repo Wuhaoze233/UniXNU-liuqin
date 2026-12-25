@@ -105,7 +105,7 @@ jobs:
             bash -lc '
               set -euo pipefail
               ccache -z || true
-              trap "chmod -R a+rX /ccache /workspace/out/kernel 2>/dev/null || true" EXIT
+              trap "ccache -s || true; chmod -R a+rX /ccache /workspace/out/kernel 2>/dev/null || true" EXIT
               python3 tools/build-support/xnu_compile.py all \
                 --work-dir /work \
                 --out-dir /workspace/out/kernel \

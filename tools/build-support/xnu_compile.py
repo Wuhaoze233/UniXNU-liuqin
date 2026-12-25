@@ -562,6 +562,32 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             shutil.copy2(h, dst_sub / h.name)
     shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', hid_inc / 'TargetConditionals.h')
 
+    # Generate HIDDriverKit/IOHIDDevice.h from Apple OSS IOHIDFamily/HIDDriverKit/IOHIDDevice.iig using iig.
+    hid_dkit_dst = hid_inc / 'HIDDriverKit'
+    hid_dkit_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(hid_src / 'IOHIDFamily/IOHIDDeviceTypes.h', hid_dkit_dst / 'IOHIDDeviceTypes.h')
+    hid_iig_hdr = hid_dkit_dst / 'IOHIDDevice.h'
+    hid_iig_impl = work_dir / 'build/drivers/IOHIDDevice.iig.cpp'
+    if not hid_iig_hdr.is_file():
+        run([
+            'xcrun', 'iig',
+            '--def', hid_src / 'HIDDriverKit/IOHIDDevice.iig',
+            '--header', hid_iig_hdr,
+            '--impl', hid_iig_impl,
+            '--framework-name', 'HIDDriverKit',
+            '--',
+            '-I', hid_inc,
+            '-I', xnu_work / 'iokit',
+            '-I', xnu_work / 'osfmk',
+            '-I', xnu_work / 'bsd',
+            '-I', mach_dir / 'bsd',
+            '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/PrivateHeaders',
+            '-I', fakeroot / 'System/Library/Frameworks/Kernel.framework/Headers',
+            '-isysroot', fakeroot,
+            '-x', 'c++', '-std=gnu++2b',
+            '-D__IIG=1', '-DDRIVERKIT_PRIVATE=1',
+        ], env=env)
+
     net_src = work_dir / 'sources/IONetworkingFamily'
     net_inc = work_dir / 'build/drivers/net-include'
     net_dst = net_inc / 'IOKit/network'
@@ -571,6 +597,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
     shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', net_inc / 'TargetConditionals.h')
 
     kfw_headers = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
+    failures: list[str] = []
 
     def compile_archive(
         archive_name: str,
@@ -578,7 +605,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         include_dirs: list[Path],
         prepend_includes: list[Path] | None = None,
         extra_defines: list[str] | None = None,
-    ) -> dict:
+    ) -> dict | None:
         stage = work_dir / 'build/drivers' / archive_name.removesuffix('.a')
         stage.mkdir(parents=True, exist_ok=True)
         objs: list[Path] = []
@@ -590,6 +617,7 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         for d in (prepend_includes or []):
             prep_flags += ['-I', str(d)]
         extra = inc_flags + (extra_defines or []) + DRIVER_WERROR_FLAGS
+        archive_ok = True
 
         for src in sources:
             rec = c_rec if src.suffix == '.c' else cxx_rec
@@ -598,8 +626,15 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             print(f'  [arm64e] {archive_name}: {src.relative_to(ROOT) if src.is_relative_to(ROOT) else src.name}', flush=True)
             res = subprocess.run(cmd, cwd=rec['directory'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             if res.returncode != 0:
-                raise RuntimeError(f'Compile failed for {src}:\n{res.stdout[-8000:]}')
+                msg = f'Compile failed for {src}:\n{res.stdout[-4000:]}'
+                print(msg, file=sys.stderr, flush=True)
+                failures.append(msg)
+                archive_ok = False
+                continue
             objs.append(out_o)
+
+        if not archive_ok:
+            return None
 
         out_dir.mkdir(parents=True, exist_ok=True)
         archive = out_dir / archive_name
@@ -693,6 +728,9 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
             deps['Ath12kWifi'] / 'include',
         ],
     ))
+
+    if failures:
+        raise RuntimeError(f'{len(failures)} driver translation unit(s) failed to compile (see errors above)')
 
     manifest_path = out_dir / 'drivers-manifest.json'
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
