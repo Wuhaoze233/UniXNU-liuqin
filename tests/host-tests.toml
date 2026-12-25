@@ -68,3 +68,19 @@ cmd = ["python3", "tests/bus/test_sm8475_ipc_and_cs35l41_bus.py"]
 [[test]]
 name = "display-boot-phase3-4"
 cmd = ["python3", "tests/display_boot/test_phase3_display_and_phase4_boot.py"]
+
+[[test]]
+name = "uefi-boot-guard-dxe"
+cmd = ["python3", "tests/display_boot/test_uefi_boot_guard_dxe.py"]
+
+[[test]]
+name = "usb-sm8475-usb3-dp-altmode"
+cmd = ["python3", "tests/usb/test_usb3_and_dp_altmode.py"]
+
+[[test]]
+name = "sensors-auth-slpi-identity"
+cmd = ["python3", "tests/sensors_auth/test_slpi_and_auth_identity.py"]
+
+[[test]]
+name = "gpu-turnip-metal-adreno730"
+cmd = ["python3", "tests/gpu/test_turnip_metal_adreno730.py"]

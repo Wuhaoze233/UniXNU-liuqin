@@ -828,6 +828,45 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         ],
     ))
 
+    # 8. Phase 5 SM8475 USB 3.0 (DWC3 + QMP PHY + NXP eUSB2) + FSA4480 + PMIC GLINK UCSI/DP Alt Mode
+    manifest.append(compile_archive(
+        'libLiuqinUsbDp.a',
+        sources=[
+            ROOT / 'drivers/soc/usb/sm8475/LiuqinUsbTypeC.c',
+            ROOT / 'drivers/soc/usb/sm8475/LiuqinUsbDpDriver.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/usb/sm8475',
+            ROOT / 'drivers/common/geni',
+        ],
+    ))
+
+    # 9. Phase 5 SM8475 SLPI Auto-Rotation/ALS Sensors + AppleAuthStore Persistent Identity Bridge
+    manifest.append(compile_archive(
+        'libLiuqinSensorsAuth.a',
+        sources=[
+            ROOT / 'drivers/soc/sensors/sm8475/LiuqinSlpiSensors.c',
+            ROOT / 'drivers/soc/auth/LiuqinAuthIdentity.c',
+            ROOT / 'drivers/soc/sensors/sm8475/LiuqinSensorsAuthDriver.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/sensors/sm8475',
+            ROOT / 'drivers/soc/auth',
+        ],
+    ))
+
+    # 10. Phase 3 Adreno 730.1 TurnipMetal Direct-Dispatch PM4 Ring + 2 MiB GMEM/UBWC 4.0 Bridge
+    manifest.append(compile_archive(
+        'libLiuqinTurnipMetal.a',
+        sources=[
+            ROOT / 'drivers/soc/gpu/turnip_metal/LiuqinTurnipRing.c',
+            ROOT / 'drivers/soc/gpu/turnip_metal/LiuqinTurnipMetalBridge.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/gpu/turnip_metal',
+        ],
+    ))
+
     if failures:
         raise RuntimeError(f'{len(failures)} driver translation unit(s) failed to compile (see errors above)')
 
