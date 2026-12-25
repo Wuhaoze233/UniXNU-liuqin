@@ -504,6 +504,9 @@ def make_cmd_from_recipe(recipe: dict, src: Path, out_o: Path, extra_flags: list
             i += 1
         elif v == '-Xclang' and i + 1 < len(args) and args[i + 1].startswith('-W'):
             i += 1
+        elif v.startswith(('-fsanitize-ignorelist=', '-fsanitize-blacklist=', '-fsanitize-coverage-ignorelist=')):
+            if Path(v.split('=', 1)[1]).is_file():
+                cmd.append(v)
         elif not v.startswith('-W') and v not in ('-MD', '-MMD', '-MP'):
             cmd.append(v)
         i += 1
@@ -611,7 +614,35 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         shutil.copy2(h, net_dst / h.name)
     shutil.copy2(fakeroot / 'usr/include/TargetConditionals.h', net_inc / 'TargetConditionals.h')
 
+    xnu_san_inc = work_dir / 'build/drivers/xnu-san-include'
+    san_dst = xnu_san_inc / 'san'
+    san_dst.mkdir(parents=True, exist_ok=True)
+    for sub in ('memory', 'coverage'):
+        src_sub = xnu_work / 'san' / sub
+        if src_sub.is_dir():
+            for h in src_sub.glob('*.h'):
+                shutil.copy2(h, san_dst / h.name)
+
+    kfw_private = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders'
     kfw_headers = fakeroot / 'System/Library/Frameworks/Kernel.framework/Versions/A/Headers'
+    xnu_fallback_includes = [
+        xnu_work / 'iokit',
+        xnu_work / 'osfmk',
+        xnu_work / 'bsd',
+        xnu_work / 'libkern',
+        xnu_work / 'pexpert',
+        xnu_work / 'security',
+        xnu_san_inc,
+        mach_dir / 'osfmk',
+        mach_dir / 'bsd',
+        mach_dir / 'iokit',
+        mach_dir / 'libkern',
+        mach_dir / 'pexpert',
+        kfw_private,
+        kfw_headers,
+        fakeroot / 'usr/local/include/kernel',
+        fakeroot / 'usr/local/include',
+    ]
     failures: list[str] = []
 
     def compile_archive(
@@ -627,7 +658,9 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         inc_flags: list[str] = []
         for d in include_dirs:
             inc_flags += ['-I', str(d)]
-        inc_flags += ['-I', str(xnu_work / 'osfmk'), '-idirafter', str(kfw_headers)]
+        inc_flags += ['-I', str(xnu_work / 'osfmk')]
+        for d in xnu_fallback_includes:
+            inc_flags += ['-idirafter', str(d)]
         prep_flags: list[str] = []
         for d in (prepend_includes or []):
             prep_flags += ['-I', str(d)]
