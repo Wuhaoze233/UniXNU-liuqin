@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# Cloud verification of pinned XNU 12377.121.6 patch application and kernel staging.
+# Cloud arm64e cross-compilation of XNU 12377.121.6 and Xiaomi Pad 6 Pro (liuqin) C/C++ drivers.
 name: build-kernel
 
 on:
@@ -10,11 +10,17 @@ on:
       - kernel/**
       - drivers/**
       - pins/kernel.lock.toml
+      - pins/apple.lock.toml
       - pins/drivers.lock.toml
+      - pins/kernel-build.lock.toml
+      - tools/build
       - tools/build-support/kernel.py
+      - tools/build-support/xnu_compile.py
+      - .github/workflows/build-kernel.yml
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   verify-xnu-tree:
@@ -47,3 +53,67 @@ jobs:
                       subprocess.run(['git', '-C', str(d), 'apply', '--check', str(pathlib.Path(patch_rel).resolve())], check=True)
                       print(f'PASS: {name} @ {entry["commit"][:12]} <- {patch_rel}')
           PY
+
+  build-arm64e-kernel-and-drivers:
+    needs: verify-xnu-tree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve pinned GHCR cross-build image
+        id: pin
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import pathlib, tomllib
+          c = tomllib.loads(pathlib.Path('pins/kernel-build.lock.toml').read_text())['container']
+          tag = c['image'].split(':', 1)[1]
+          print(f"image={c['registry']}:{tag}")
+          print(f"tag={tag}")
+          PY
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Free runner disk space for XNU build
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - name: Restore ccache for arm64e XNU & driver compilation
+        uses: actions/cache@v4
+        with:
+          path: .ccache-arm64e
+          key: liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-${{ github.sha }}
+          restore-keys: |
+            liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-${{ hashFiles('kernel/patches/xnu-12377.121.6/series') }}-
+            liuqin-xnu-ccache-${{ steps.pin.outputs.tag }}-
+      - name: Cross-compile XNU 12377.121.6 (arm64e) and liuqin C/C++ drivers
+        env:
+          IMAGE: ${{ steps.pin.outputs.image }}
+        run: |
+          mkdir -p .ccache-arm64e out/kernel /tmp/liuqin-xnu-work
+          docker pull "$IMAGE"
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -v "$PWD/.ccache-arm64e:/ccache" \
+            -v "/tmp/liuqin-xnu-work:/work" \
+            -w /workspace \
+            -e CCACHE_DIR=/ccache \
+            -e CCACHE_MAXSIZE=4G \
+            -e CCACHE_BASEDIR=/work \
+            "$IMAGE" \
+            bash -lc '
+              set -euo pipefail
+              ccache -z || true
+              python3 tools/build-support/xnu_compile.py all \
+                --work-dir /work \
+                --out-dir /workspace/out/kernel \
+                -j "$(nproc)"
+              ccache -s || true
+              sha256sum /workspace/out/kernel/* > /workspace/out/kernel/SHA256SUMS.txt
+              cat /workspace/out/kernel/SHA256SUMS.txt
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: liuqin-kernel-and-drivers-arm64e
+          path: out/kernel/
+          retention-days: 30

@@ -75,6 +75,30 @@ def cmd_uefi(args: argparse.Namespace) -> int:
     return subprocess.run(cmd).returncode
 
 
+def cmd_kernel(args: argparse.Namespace) -> int:
+    cmd = [
+        sys.executable, str(ROOT / 'tools/build-support/xnu_compile.py'),
+        'kernel',
+        '--work-dir', str(args.work_dir),
+        '--out-dir', str(args.out_dir),
+        '--toolchain', str(args.toolchain),
+        '-j', str(args.jobs),
+    ]
+    return subprocess.run(cmd).returncode
+
+
+def cmd_drivers(args: argparse.Namespace) -> int:
+    cmd = [
+        sys.executable, str(ROOT / 'tools/build-support/xnu_compile.py'),
+        'drivers',
+        '--work-dir', str(args.work_dir),
+        '--out-dir', str(args.out_dir),
+        '--toolchain', str(args.toolchain),
+        '-j', str(args.jobs),
+    ]
+    return subprocess.run(cmd).returncode
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     cmd = [sys.executable, str(ROOT / 'tools/check-repo.py')]
     if args.verify_xnu:
@@ -113,7 +137,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--stage-only', action='store_true')
     p.set_defaults(func=cmd_uefi)
 
-    p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage offline checks')
+    for subname, help_text, handler in (
+        ('kernel', 'Cross-compile XNU 12377.121.6 (arm64e, XNU_TARGET_OS_OSX) on Linux', cmd_kernel),
+        ('drivers', 'Cross-compile liuqin C/C++ drivers to arm64e Mach-O static archives', cmd_drivers),
+    ):
+        p = sub.add_parser(subname, help=help_text)
+        p.add_argument('--work-dir', type=Path, default=Path('/tmp/liuqin-xnu-build'))
+        p.add_argument('--out-dir', type=Path, default=ROOT / 'out/kernel')
+        p.add_argument('--toolchain', type=Path, default=Path('/opt/apple-toolchain'))
+        p.add_argument('-j', '--jobs', type=int, default=4)
+        p.set_defaults(func=handler)
+
+    p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage/input offline checks')
     p.add_argument('--verify-xnu', action='store_true', help='Also fetch pinned XNU and apply full patch series')
     p.set_defaults(func=cmd_test)
 

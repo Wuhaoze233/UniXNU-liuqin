@@ -86,6 +86,10 @@ patch = "drivers/common/patches/XnuPrelink.patch"
 url = "https://github.com/UniXNU/VerifiedRoot.git"
 commit = "974f043d0c71ba2e60331483a41c6c6d35274ee3"
 
+[kits.Sm8550Common]
+url = "https://github.com/UniXNU/UniXNU-sm8550-common.git"
+commit = "e595ea04228e89752c1081a75bdcdbc513c473d9"
+
 [reference.linux_liuqin]
 url = "https://github.com/yzddmr6/linux-sm8450-liuqin.git"
 commit = "ed0dad5d20d01abae222372e5c9981069311f22f"
