@@ -3,10 +3,10 @@
 # The container tag suffix MUST match the first 16 hex chars of SHA-256(tools/build-support/Dockerfile).
 
 [container]
-image = "liuqin-macos-build:25ec504ce4c80436"
+image = "liuqin-macos-build:be01207dc1a6620b"
 registry = "ghcr.io/wuhaoze233/liuqin-macos-build"
 dockerfile = "tools/build-support/Dockerfile"
-dockerfile_sha256 = "25ec504ce4c804363f0bc7bda32992e4c05d2e0e6c07b043a2364dc566f6ea95"
+dockerfile_sha256 = "be01207dc1a6620bd85ba1e8b0e9fb247584d54f1941c615a6700bdbe0d6ca3b"
 
 [desktop_collection]
 build = "26C5035r"

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# Build and publish the pinned Linux x86_64 Apple cross-build container to GHCR when Dockerfile changes.
+# Build and publish the pinned Linux x86_64 Apple/XNU cross-build container to GHCR.
 name: build-image
 
 on:
@@ -7,7 +7,9 @@ on:
     branches: [main, dev]
     paths:
       - tools/build-support/Dockerfile
+      - tools/linux/**
       - pins/kernel-build.lock.toml
+      - .github/workflows/build-image.yml
   workflow_dispatch:
 
 permissions:
@@ -17,6 +19,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Read pinned GHCR tag
@@ -35,6 +38,11 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Free runner disk space for LLVM cross-clang build
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
       - name: Build and push container if not published
         env:
           IMAGE: ${{ steps.pin.outputs.image }}
@@ -43,5 +51,6 @@ jobs:
             echo "$IMAGE is already published"
             exit 0
           fi
-          docker build --platform linux/amd64 --build-arg JOBS="$(nproc)" -t "$IMAGE" - < tools/build-support/Dockerfile
+          docker build --platform linux/amd64 --build-arg JOBS="$(nproc)" \
+            -f tools/build-support/Dockerfile -t "$IMAGE" .
           docker push "$IMAGE"

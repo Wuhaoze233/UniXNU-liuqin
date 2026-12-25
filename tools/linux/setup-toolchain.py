@@ -208,20 +208,26 @@ def host_tools(llvm_config=None):
                               dispatch_cflags=warning if supports_warning else '')
 
 
-def llvm(prefix, work, jobs, host):
+def llvm(prefix, work, jobs, host, assertions=True):
     """clang with llvm-xnu-builtin-type.patch, for AArch64 only."""
     clang = prefix / 'llvm/bin/clang'
     if not clang.exists():
         src = work / 'llvm-project'
         git_checkout(src, 'https://github.com/llvm/llvm-project', LLVM_COMMIT)
         run(['git', '-C', src, 'apply', HERE / 'llvm-xnu-builtin-type.patch'])
-        run(['cmake', '-G', 'Ninja', '-S', src / 'llvm', '-B', src / 'build',
-             '-DLLVM_ENABLE_PROJECTS=clang', '-DLLVM_TARGETS_TO_BUILD=AArch64',
-             '-DCMAKE_BUILD_TYPE=Release', '-DLLVM_ENABLE_ASSERTIONS=ON',
-             '-DLLVM_INCLUDE_TESTS=OFF', '-DLLVM_INCLUDE_EXAMPLES=OFF', '-DLLVM_INCLUDE_BENCHMARKS=OFF',
-             '-DCLANG_ENABLE_STATIC_ANALYZER=OFF', '-DCLANG_ENABLE_ARCMT=OFF', '-DLLVM_PARALLEL_LINK_JOBS=1',
-             f'-DCMAKE_C_COMPILER={host.cc}', f'-DCMAKE_CXX_COMPILER={host.cxx}',
-             f'-DCMAKE_INSTALL_PREFIX={prefix / "llvm"}'])
+        cmake_args = [
+            'cmake', '-G', 'Ninja', '-S', src / 'llvm', '-B', src / 'build',
+            '-DLLVM_ENABLE_PROJECTS=clang', '-DLLVM_TARGETS_TO_BUILD=AArch64',
+            '-DCMAKE_BUILD_TYPE=Release',
+            f'-DLLVM_ENABLE_ASSERTIONS={"ON" if assertions else "OFF"}',
+            '-DLLVM_INCLUDE_TESTS=OFF', '-DLLVM_INCLUDE_EXAMPLES=OFF', '-DLLVM_INCLUDE_BENCHMARKS=OFF',
+            '-DCLANG_ENABLE_STATIC_ANALYZER=OFF', '-DCLANG_ENABLE_ARCMT=OFF', '-DLLVM_PARALLEL_LINK_JOBS=1',
+            f'-DCMAKE_C_COMPILER={host.cc}', f'-DCMAKE_CXX_COMPILER={host.cxx}',
+            f'-DCMAKE_INSTALL_PREFIX={prefix / "llvm"}',
+        ]
+        if (host.cc.parent / 'ld.lld').exists() or shutil.which('ld.lld'):
+            cmake_args.append('-DLLVM_USE_LINKER=lld')
+        run(cmake_args)
         run(['ninja', '-C', src / 'build', f'-j{jobs}', 'install-clang', 'install-clang-resource-headers'])
         shutil.rmtree(src)
     if not has_xnu_builtins([clang, '-target', 'arm64e-apple-macos26.0']):
@@ -346,6 +352,7 @@ def main(argv=None):
     parser.add_argument('--print-packages', action='store_true', help='print package commands and exit')
     parser.add_argument('--check', action='store_true', help='check installed host tools and libraries without installing')
     parser.add_argument('--llvm-config', help='llvm-config for the host Clang/libclang installation; or LLVM_CONFIG')
+    parser.add_argument('--no-assertions', action='store_true', help='build cross clang with LLVM_ENABLE_ASSERTIONS=OFF')
     parser.add_argument('-j', '--jobs', type=int, default=os.cpu_count() or 4)
     args = parser.parse_args(argv)
     if args.print_packages:
@@ -375,7 +382,7 @@ def main(argv=None):
     # The llvm-project build tree takes several GB: build on disk ($TMPDIR, else /var/tmp), not in a tmpfs /tmp.
     with tempfile.TemporaryDirectory(prefix='unixnu-toolchain-', dir=os.environ.get('TMPDIR', '/var/tmp')) as tmp:
         work = Path(tmp)
-        clang = llvm(prefix, work, jobs, host)
+        clang = llvm(prefix, work, jobs, host, assertions=not args.no_assertions)
         shims(clt, xctoolchain, clang)
         cctools(clt, include, work, jobs, host)
         mig(clt, include, work, host)
