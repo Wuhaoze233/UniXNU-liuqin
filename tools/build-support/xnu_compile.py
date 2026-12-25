@@ -773,19 +773,37 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         ],
     ))
 
-    # 4. Phase 2 SM8475 ADSP AudioReach + 4x CS35L41 Quad Speakers + WCD9380 Mic
+    # 4. Phase 2 SM8475 IPCC + SMEM v12 + GLINK SMEM Shared-Memory IPC Bus
+    manifest.append(compile_archive(
+        'libLiuqinIpc.a',
+        sources=[
+            ROOT / 'drivers/common/ipc/QcomIpcc.c',
+            ROOT / 'drivers/common/ipc/QcomSmem.c',
+            ROOT / 'drivers/common/ipc/QcomGlinkSmem.c',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/common/ipc',
+        ],
+    ))
+
+    # 5. Phase 2 SM8475 ADSP AudioReach + Dual-Bus 4x CS35L41 Codec + WCD9380 Mic + Bus Glue
     manifest.append(compile_archive(
         'libLiuqinAudio.a',
         sources=[
             ROOT / 'drivers/soc/audio/sm8475/LiuqinAudioReach.c',
             ROOT / 'drivers/soc/audio/sm8475/LiuqinAudioDriver.cpp',
+            ROOT / 'drivers/soc/audio/sm8475/LiuqinCs35l41Bus.c',
+            ROOT / 'drivers/soc/audio/sm8475/LiuqinAudioBusGlue.cpp',
         ],
         include_dirs=[
             ROOT / 'drivers/soc/audio/sm8475',
+            ROOT / 'drivers/common/ipc',
+            ROOT / 'drivers/common/geni',
+            ROOT / 'drivers/soc/power/sm8475',
         ],
     ))
 
-    # 5. Phase 2 SM8475 ADSP PAS1 + PMIC GLINK Battery/Charging + DVFS + platform-sleep=1
+    # 6. Phase 2 SM8475 ADSP PAS1 + PMIC GLINK Battery/Charging + DVFS + platform-sleep=1
     manifest.append(compile_archive(
         'libLiuqinPower.a',
         sources=[
@@ -794,6 +812,19 @@ def build_drivers(work_dir: Path, out_dir: Path, toolchain: Path, jobs: int) -> 
         ],
         include_dirs=[
             ROOT / 'drivers/soc/power/sm8475',
+        ],
+    ))
+
+    # 7. Phase 3 SM8475 Dual-LM Zero-Copy Display Pipeline + Native KTZ8866 CIE-1931 Brightness Bridge
+    manifest.append(compile_archive(
+        'libLiuqinDisplayBridge.a',
+        sources=[
+            ROOT / 'drivers/soc/display/dpu/LiuqinDisplayPipeline.c',
+            ROOT / 'drivers/board/liuqin/backlight/LiuqinDisplayBacklightBridge.cpp',
+        ],
+        include_dirs=[
+            ROOT / 'drivers/soc/display/dpu',
+            ROOT / 'drivers/board/liuqin/backlight',
         ],
     ))
 

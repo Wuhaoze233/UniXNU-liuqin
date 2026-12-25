@@ -99,6 +99,16 @@ def cmd_drivers(args: argparse.Namespace) -> int:
     return subprocess.run(cmd).returncode
 
 
+def cmd_prelink(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/build-support/prelink.py'), *args.rest]
+    return subprocess.run(cmd).returncode
+
+
+def cmd_partition_plan(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(ROOT / 'tools/partition_plan.py'), *args.rest]
+    return subprocess.run(cmd).returncode
+
+
 def cmd_test(args: argparse.Namespace) -> int:
     cmd = [sys.executable, str(ROOT / 'tools/check-repo.py')]
     if args.verify_xnu:
@@ -148,7 +158,15 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument('-j', '--jobs', type=int, default=4)
         p.set_defaults(func=handler)
 
-    p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage/input offline checks')
+    p = sub.add_parser('prelink', help='Run kernelcache prelink inventory, compile-core, prelink, or verify-macho')
+    p.add_argument('rest', nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_prelink)
+
+    p = sub.add_parser('partition-plan', help='Run read-only 4 KiB UFS dual-boot GPT partition planner')
+    p.add_argument('rest', nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_partition_plan)
+
+    p = sub.add_parser('test', help='Run repository hygiene, ABI/DTS/memory-map/storage/input/bus/boot offline checks')
     p.add_argument('--verify-xnu', action='store_true', help='Also fetch pinned XNU and apply full patch series')
     p.set_defaults(func=cmd_test)
 

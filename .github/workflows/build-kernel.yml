@@ -16,6 +16,7 @@ on:
       - tools/build
       - tools/build-support/kernel.py
       - tools/build-support/xnu_compile.py
+      - tools/build-support/prelink.py
       - .github/workflows/build-kernel.yml
 
 permissions:
@@ -121,6 +122,18 @@ jobs:
                 --work-dir /work \
                 --out-dir /workspace/out/kernel \
                 -j "$(nproc)"
+              python3 tools/build-support/prelink.py inventory \
+                --strict \
+                --out /workspace/out/kernel/prelink-plan.json
+              python3 tools/build-support/prelink.py compile-core \
+                --work-dir /work \
+                --out-dir /workspace/out/kernel \
+                -j "$(nproc)"
+              python3 tools/build-support/prelink.py verify-macho \
+                --file /workspace/out/kernel/kernel.development.arm64e
+              for arc in /workspace/out/kernel/*.a; do
+                python3 tools/build-support/prelink.py verify-macho --file "$arc"
+              done
               sha256sum /workspace/out/kernel/* > /workspace/out/kernel/SHA256SUMS.txt
               cat /workspace/out/kernel/SHA256SUMS.txt
             '

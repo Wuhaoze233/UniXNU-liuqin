@@ -56,3 +56,15 @@ cmd = ["python3", "tests/audio/test_adsp_audio.py"]
 [[test]]
 name = "power-sm8475-pmic-glink-sleep"
 cmd = ["python3", "tests/power/test_pmic_glink_and_sleep.py"]
+
+[[test]]
+name = "prelink-pipeline"
+cmd = ["python3", "tests/test_prelink_pipeline.py"]
+
+[[test]]
+name = "bus-sm8475-ipc-cs35l41"
+cmd = ["python3", "tests/bus/test_sm8475_ipc_and_cs35l41_bus.py"]
+
+[[test]]
+name = "display-boot-phase3-4"
+cmd = ["python3", "tests/display_boot/test_phase3_display_and_phase4_boot.py"]
