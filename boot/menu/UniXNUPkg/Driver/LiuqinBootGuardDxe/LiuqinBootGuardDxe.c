@@ -1411,7 +1411,8 @@ LiuqinBootGuardPluginRun (
     return Status;
   }
 
-  gBS->SetTimer (Timer, TimerPeriodic, EFI_TIMER_PERIOD_MILLISECONDS (LIUQIN_POLL_INTERVAL_MS));
+  /* UEFI SetTimer trigger time is in 100 ns units (1 ms = 10,000 ticks). */
+  gBS->SetTimer (Timer, TimerPeriodic, ((UINT64)LIUQIN_POLL_INTERVAL_MS * 10000ULL));
 
   EventCount           = 0u;
   Events[EventCount++] = Timer;

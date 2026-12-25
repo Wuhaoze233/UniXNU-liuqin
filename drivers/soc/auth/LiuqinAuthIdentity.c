@@ -295,7 +295,7 @@ static int hex_nibble(uint8_t c)
 
 static char upper_hex_char(uint8_t nibble)
 {
-    static const char kHex[16] = "0123456789ABCDEF";
+    static const char kHex[] = "0123456789ABCDEF";
     return kHex[nibble & 0x0Fu];
 }
 
