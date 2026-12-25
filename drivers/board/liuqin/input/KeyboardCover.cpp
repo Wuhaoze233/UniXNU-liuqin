@@ -20,9 +20,12 @@
 // (Wn8030.c wn8030_pointer_report), and the folded cover is silenced by KeyboardProbe.cpp alone.
 #include <IOKit/hid/IOHIDDevice.h>
 #include "Wn8030.h"
+#include "Wn8030Trackpad.h"
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOCommandGate.h>
+#include <kern/clock.h>
+#include <mach/mach_time.h>
 #include <libkern/c++/OSNumber.h>
 #include <libkern/c++/OSString.h>
 
@@ -109,6 +112,12 @@ constexpr uint32_t kLongestReport = 21;
 
 void (*volatile gOutputSink)(void *, uint8_t);
 void *volatile gOutputContext;
+
+inline uint64_t hidNowMs() {
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &ns);
+    return ns / 1000000ULL;
+}
 }  // namespace
 
 // [0] devices started, [1] input reports, [2] failed input reports, [3] output reports, [4] feature reads, [5] last failure
@@ -121,7 +130,8 @@ class ShengKeyboardCover : public IOHIDDevice {
     volatile uint8_t enabled = 1;
     bool screenOnly = false;
 #if NATIVE_COVER_POINTER
-    struct wn8030_pointer pointer = {};
+    Wn8030Trackpad trackpad = {};
+    bool trackpadReady = false;
 #endif
 
     static IOReturn submitAction(OSObject *owner, void *bytes, void *length, void *, void *) {
@@ -135,6 +145,12 @@ class ShengKeyboardCover : public IOHIDDevice {
         return result;
     }
 
+    void dispatchReport(const uint8_t *bytes, uint32_t length) {
+        uint8_t copy[kLongestReport];
+        memcpy(copy, bytes, length);
+        gate->runAction(&ShengKeyboardCover::submitAction, copy, reinterpret_cast<void *>(uintptr_t(length)));
+    }
+
 public:
     void configureScreen() {screenOnly=true;}
     using IOHIDDevice::getReport;
@@ -142,22 +158,46 @@ public:
     void submit(const uint8_t *bytes, uint32_t length) {
         if (!gate || !bytes || !length || length > kLongestReport) return;
 #if NATIVE_COVER_POINTER
-        // Called from the probe's thread only, which owns the pointer state.
-        uint8_t moved[WN8030_POINTER_REPORT];
-        if (bytes[0] == kTouchpadId) {
-            if (length != WN8030_TOUCHPAD_REPORT) return;
-            length = wn8030_pointer_report(&pointer, bytes, moved);
-            if (!length) return;
-            bytes = moved;
+        // Called from the probe's thread only, which owns the trackpad state machine.
+        if (!screenOnly) {
+            const uint64_t nowMs = hidNowMs();
+            if (!trackpadReady) {
+                wn8030_tp_init(&trackpad, nullptr);
+                trackpadReady = true;
+            }
+            if (bytes[0] == kKeyboardId && length >= WN8030_TP_KEYBOARD_BYTES) {
+                wn8030_tp_notify_key_report(&trackpad, bytes, nowMs);
+            } else if (bytes[0] == kTouchpadId) {
+                if (length != WN8030_TOUCHPAD_REPORT) return;
+                Wn8030GestureOutput out;
+                if (!wn8030_tp_process_report(&trackpad, bytes, nowMs, &out)) return;
+                uint8_t ptr[WN8030_TP_POINTER_BYTES];
+                if (wn8030_tp_encode_pointer_report(&out, ptr)) {
+                    dispatchReport(ptr, sizeof ptr);
+                }
+                uint8_t press[WN8030_TP_POINTER_BYTES], rel[WN8030_TP_POINTER_BYTES];
+                if (wn8030_tp_encode_tap_reports(&out, press, rel)) {
+                    dispatchReport(press, sizeof press);
+                    dispatchReport(rel, sizeof rel);
+                }
+                uint8_t kpress[WN8030_TP_KEYBOARD_BYTES], krel[WN8030_TP_KEYBOARD_BYTES];
+                if (wn8030_tp_encode_shortcut_reports(&out, kpress, krel)) {
+                    dispatchReport(kpress, sizeof kpress);
+                    dispatchReport(krel, sizeof krel);
+                }
+                return;
+            }
         }
 #endif
-        uint8_t copy[kLongestReport];
-        memcpy(copy, bytes, length);
-        gate->runAction(&ShengKeyboardCover::submitAction, copy, reinterpret_cast<void *>(uintptr_t(length)));
+        dispatchReport(bytes, length);
     }
     void setEnabled(bool on) {
         enabled = on ? 1 : 0;
-#if !NATIVE_COVER_POINTER
+#if NATIVE_COVER_POINTER
+        if (!on && trackpadReady) {
+            wn8030_tp_reset(&trackpad);
+        }
+#else
         const uint8_t report[2] = {kPowerId, enabled};
         submit(report, sizeof report);
 #endif

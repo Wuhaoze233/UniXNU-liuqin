@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->
+<!-- Event-driven LaunchAgent for Xiaomi Pad 6 Pro (liuqin) automatic macOS
+     Accessibility Keyboard (OSK) presentation when the magnetic keyboard cover
+     is detached and touch/stylus input occurs. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.unixnu.liuqin.osk</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/local/libexec/liuqin-osk-daemon</string>
+    </array>
+    <key>LimitLoadToSessionType</key>
+    <array>
+        <string>LoginWindow</string>
+        <string>Aqua</string>
+    </array>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+</dict>
+</plist>
